@@ -99,6 +99,7 @@ class PointExchange:
         self.supported = None
         self.climate_supported = False
         self.point_statuses = None
+        self.sent_readings = {}
         self.acknowledgments = {}
         self.seen = {}
 
@@ -161,6 +162,8 @@ class PointExchange:
         })
         if result.get("api_version") != 1 or not isinstance(result.get("commands"), list):
             raise ExchangeError("Husboken returned an invalid sync response")
+        for reading in readings:
+            self.sent_readings[reading["entity_id"]] = reading
         self.climate_supported = "climate_setpoint" in result.get("capabilities", [])
         overview = result.get("point_statuses")
         self.point_statuses = overview if isinstance(overview, list) and all(

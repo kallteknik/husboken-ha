@@ -9,11 +9,12 @@
         }
       },
       "entities": {
-        "title": "Dela med Husboken",
+        "title": "Dela data med Husboken",
         "data": {
-          "shared_readings": "Dela mätvärden",
-          "shared_controls": "Tillåt styrning"
-        }
+          "shared_readings": "Ladda upp enhetsdata",
+          "shared_controls": "Tillåt styrning av enheter"
+        },
+        "description": "Välj vilka enheter som ska skicka data till Husboken vid varje synkronisering."
       },
       "active": {
         "title": "Aktiv delning",
@@ -38,18 +39,20 @@
   "options": {
     "step": {
       "entities": {
-        "title": "Dela med Husboken",
+        "title": "Dela data med Husboken",
         "data": {
-          "shared_readings": "Dela mätvärden",
-          "shared_controls": "Tillåt styrning"
-        }
+          "shared_readings": "Ladda upp enhetsdata",
+          "shared_controls": "Tillåt styrning av enheter"
+        },
+        "description": "Välj vilka enheter som ska skicka data till Husboken vid varje synkronisering."
       },
       "init": {
-        "title": "Dela med Husboken",
+        "title": "Dela data med Husboken",
         "data": {
-          "shared_readings": "Dela mätvärden",
-          "shared_controls": "Tillåt styrning"
-        }
+          "shared_readings": "Ladda upp enhetsdata",
+          "shared_controls": "Tillåt styrning av enheter"
+        },
+        "description": "Välj vilka enheter som ska skicka data till Husboken vid varje synkronisering."
       },
       "active": {
         "title": "Aktiv delning",

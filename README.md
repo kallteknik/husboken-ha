@@ -28,3 +28,20 @@ Under **Home Assistant → Kopplingspunkter** väljer du källa och eventuellt v
 - **Paus och översikt.** En pausad behörighet visas som **Delning pausad** i Husboken. Efter återaktivering används den sparade källan igen. I HA visar sensorn **Connection point overview** antalet kopplade punkter. Alla punkter med status och källa finns i sensorattributet `points`.
 
 För att kontrollera anslutningen från Husboken väljer du **Skicka testnotis till HA**, kör **Sync now** och kontrollerar att notisen visas i HA och kvitteras som **Notis visad** i Husboken.
+
+## Senast skickade värden i HA
+
+Från v0.2.5 visas en rad per vald avläsning under **Sensors** på Husbokens tjänstesida. Värdet uppdateras efter en lyckad synk. Öppna radens detaljer för mättid, pausstatus och originalsensorns ID och länk. En pausad rad behåller sitt senaste skickade värde.
+
+För en klickbar lista direkt i en HA-dashboard kan du lägga till ett Markdown-kort och klistra in följande kortkonfiguration i kodredigeraren. Kortet visar uppladdade värden från Husbokens sensoröversikter och öppnar originalentiteten när du klickar på ett namn.
+
+```yaml
+type: markdown
+title: Husboken – senast skickade värden
+content: |
+  {% for item in states.sensor if 'last_sent_reading' in item.attributes %}
+  - [{{ item.name | replace('[', '&#91;') | replace(']', '&#93;') }}]({{ item.attributes.source_link }}) · {{ item.state }} {{ item.attributes.unit_of_measurement | default('') }}{% if item.attributes.sharing_paused %} · Pausad{% endif %}
+  {% else %}
+  Inga sensorer valda för uppladdning.
+  {% endfor %}
+```

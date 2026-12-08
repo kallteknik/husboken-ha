@@ -9,11 +9,12 @@
         }
       },
       "entities": {
-        "title": "Share with Husboken",
+        "title": "Share data with Husboken",
         "data": {
-          "shared_readings": "Share readings",
-          "shared_controls": "Allow control"
-        }
+          "shared_readings": "Upload devices",
+          "shared_controls": "Allow control of devices"
+        },
+        "description": "Select devices to upload on each cycle to Husboken"
       },
       "active": {
         "title": "Active sharing",
@@ -38,18 +39,20 @@
   "options": {
     "step": {
       "entities": {
-        "title": "Share with Husboken",
+        "title": "Share data with Husboken",
         "data": {
-          "shared_readings": "Share readings",
-          "shared_controls": "Allow control"
-        }
+          "shared_readings": "Upload devices",
+          "shared_controls": "Allow control of devices"
+        },
+        "description": "Select devices to upload on each cycle to Husboken"
       },
       "init": {
-        "title": "Share with Husboken",
+        "title": "Share data with Husboken",
         "data": {
-          "shared_readings": "Share readings",
-          "shared_controls": "Allow control"
-        }
+          "shared_readings": "Upload devices",
+          "shared_controls": "Allow control of devices"
+        },
+        "description": "Select devices to upload on each cycle to Husboken"
       },
       "active": {
         "title": "Active sharing",

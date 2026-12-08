@@ -90,6 +90,9 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
         if result.get("status") not in {"accepted", "unchanged", "ignored_older"}:
             raise ExchangeError("Husboken did not accept the reading")
         self._last_readings[source] = reading
+        self.points.sent_readings[source] = {
+            "value": value, "unit": unit, "measured_at": state.last_updated.isoformat(),
+        }
 
     async def _acknowledge(self) -> None:
         if self._pending_ack is None:
