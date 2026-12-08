@@ -1,38 +1,30 @@
 # Husboken för Home Assistant
 
-I utvecklingsversionen öppnar du integrationens inställningar och väljer **Dela med Husboken**. Välj vilka entiteter Husboken får läsa och styra. På nästa sida kan du avmarkera en entitet för att pausa den utan att ta bort valet. Välj sedan vilken kopplingspunkt en entitet används för i Husboken.
+Dela valda mätvärden från Home Assistant och låt Husboken styra de funktioner du godkänner. Home Assistant ansluter till Husboken över HTTPS, normalt var 30:e sekund. Du kan också synkronisera direkt med **Sync now**.
 
-Den skrivskyddade kopplingsöversikten läser `point_statuses` från `sync_v1`. Varje punkt har `id`, `status` och vid sparad koppling `source` som ett HA-entitets-ID i textform. HA skickar `paused_readings` och `paused_controls` med den aktiva katalogen, så att en paus i den ena behörigheten kan gälla samtidigt som den andra är aktiv.
+## Installera eller uppdatera
 
-Version 0.1.0 är en provversion som har installerats och testats på Home Assistant OS 18.5 med Core 2026.12.0. Den använder Husbokens befintliga HA-mottagare och behöver ingen ny databasmigrering.
+1. Öppna **Settings → Marketplace → Add from link** i Home Assistant.
+2. Ange `kallteknik/husboken-ha` och välj **Add**. Välj **Integration** om Marketplace frågar efter typ.
+3. Öppna **Husboken**, välj **Install** och följ uppmaningen om omstart. Kommande versioner visas under **Settings → Updates** när Marketplace hittat dem.
+4. Vid en ny installation öppnar du **Settings → Devices & services → Add integration → Husboken**. Har du redan en anslutning öppnar du i stället **Husboken → Configure** där.
 
-## Installera via Marketplace
+För manuell installation kopierar du mappen `custom_components/husboken` från releasen till Home Assistants konfigurationsmapp. Starta sedan om Home Assistant och följ steg 4.
 
-I Home Assistant 2026.11 eller senare öppnar du **Settings → Marketplace → Add from link**. Ange `kallteknik/husboken-ha` och välj **Add**. Välj **Integration** om Marketplace frågar efter typ. Öppna **Husboken**, välj **Install** och följ eventuell uppmaning att starta om Home Assistant. Kontrollera under **Marketplace → Installed** att Husboken finns med.
+## Anslut och välj vad som delas
 
-I Home Assistant 2026.10 eller äldre öppnar du **HACS → ⋮ → Custom repositories**, lägger till samma repo som **Integration** och väljer **Download** på Husbokens sida. Starta sedan om Home Assistant.
+1. Som ägare i Husboken går du till **Konto → Husböcker → Inställningar → Home Assistant** och skapar en anslutningsnyckel. Använd nyckeln och HTTPS-adressen till mottagaren i HA. Nyckeln gäller den valda Husboken.
+2. I dialogen **Share data with Husboken** väljer du entiteter under **Upload devices** för avläsning och under **Allow control of devices** för styrning. I v0.2.4 heter motsvarande fält **Share readings** och **Allow control**.
+3. På nästa sida kan du bocka av en vald entitet för att pausa läsning eller styrning. Valet finns kvar och kan aktiveras igen.
+4. Spara, öppna Husbokens tjänst i HA och välj **Sync now**. Kontrollera **Connection** och **Last contact**.
 
-Vid en ny installation följer du steg 3–6 nedan. Om Husboken redan är konfigurerad behåller du den befintliga anslutningen i **Devices & services**. Kontrollera att sensorvalet finns kvar och följ steg 5–6 för att verifiera båda riktningarna.
+## Koppla och använd i Husboken
 
-## Installera på Home Assistant OS
+Under **Home Assistant → Kopplingspunkter** väljer du källa och eventuellt visningsnamn. De 25 punkterna omfattar total energiförbrukning, momentan effekt, fem temperaturer, tre justerbara värden med status, tre eluttag med status och effekt samt tre automationer eller skript.
 
-1. Pausa eventuella automatiska körningar av det tidigare YAML-testet. Det manuella testpaketet kan ligga kvar, men kör inte dess notisskript samtidigt som integrationen.
-2. Kopiera mappen `custom_components/husboken` till HA:s konfigurationsmapp så att manifestet ligger i `/config/custom_components/husboken/manifest.json`. Om File editor visar `/homeassistant` som konfigurationsmapp använder du `/homeassistant/custom_components/husboken/` där.
-3. Starta om Home Assistant. Öppna **Settings → Devices & services → Add integration** och välj **Husboken**.
-4. Ange mottagarens HTTPS-adress, normalt `https://hb.kallteknik.se/ha-sensor.php`, och den aktiva anslutningsnyckeln från Husboken. Välj först en enhet och därefter en temperatursensor. En lokal testautomation är valfri. Välj i så fall en automation som bara gör en ofarlig teståtgärd.
-5. Öppna Husbokens tjänst i HA och tryck **Synka nu**. Kontrollera **Anslutning** och **Senaste kontakt**. Ladda om HA-testvyn i Husboken och kontrollera temperaturvärdet.
-6. Klicka på **Skicka testnotis till HA** i Husboken. Vänta upp till 30 sekunder eller tryck **Synka nu**. Kontrollera notisen i HA och **Notis visad** i Husboken. Om du valde en testautomation kontrollerar du dess eventuella körning separat i automationens spår.
+- **Mätvärden.** Den infällda raden visar senaste värdet. Öppna raden för källa, enhet, mättid och historikval där det är tillgängligt. **Spara historik** är av som standard. Historiken sparas per kopplingspunkt och finns kvar vid källbyte.
+- **Styrning.** Skicka det önskade värdet eller läget från punkten. HA hämtar begäran vid nästa synk och kontrollerar att den fortfarande är tillåten. Kvittensen och det återlästa värdet visas separat. Automationer startas med sina villkor aktiva.
+- **Termostat.** Från v0.2.4 kan en termostat med ett enskilt temperaturbörvärde väljas som källa för **Justerbart värde**. Med stöd för termostatstyrning på webbservern visas **Inställd temperatur**, och **Önskad temperatur** förifylls från det återlästa börvärdet när värdet passar termostatens intervall och steg. Kommandot ändrar börvärdet med samma driftläge.
+- **Paus och översikt.** En pausad behörighet visas som **Delning pausad** i Husboken. Efter återaktivering används den sparade källan igen. I HA visar sensorn **Connection point overview** antalet kopplade punkter. Alla punkter med status och källa finns i sensorattributet `points`.
 
-## Provversionens omfattning
-
-I den publicerade versionen 0.1.0 delas en temperatursensor per anslutning. Utvecklingsversionen låter dig välja upp till fyra extra temperatursensorer i integrationens inställningar under **Devices & services**. Sensorerna kan tillhöra olika HA-enheter och behöver ha enhetsklassen temperatur. I Husboken kopplas de till Innetemperatur, Utetemperatur och Extra temperatur 1–3 när respektive kopplingspunkt finns i webbgränssnittet.
-
-Integrationen hämtar köade testnotiser ungefär var 30:e sekund och skickar nya temperaturavläsningar när de ändras. En godkänd testautomation kan startas i samband med testnotisen. HA kontrollerar automationens villkor. Husbokens kvittens avser notisen och bekräftar inte att automationen körde klart.
-
-Håll nyckeln privat. Vid ny nyckel behöver du i denna provversion ta bort anslutningen från HA och lägga till den på nytt. Inga nycklar följer med paketet.
-
-### Kopplingspunkter i Husboken (0.2.0)
-
-Uppdatera Husbokens webbprojekt med databasmigration 039 innan du aktiverar den nya synkningen. Öppna integrationens inställningar i Home Assistant. Välj vilka entiteter som får delas under **Dela mätvärden** och vilka som får styras under **Tillåt styrning från Husboken**. Om du bara vill dela energi eller effekt kan du välja strecket som första enhet. Befintliga temperaturval följer med vid uppgradering.
-
-Kör **Sync now**. Öppna sedan **Konto → Husböcker → Inställningar → Home Assistant → Kopplingspunkter** i Husboken. Välj källor och provkör en tillåten funktion. Kontrollera kvittensen och eventuellt återläst värde efter nästa synkronisering.
+För att kontrollera anslutningen från Husboken väljer du **Skicka testnotis till HA**, kör **Sync now** och kontrollerar att notisen visas i HA och kvitteras som **Notis visad** i Husboken.
