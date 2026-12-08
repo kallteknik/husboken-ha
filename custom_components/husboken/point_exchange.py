@@ -31,6 +31,14 @@ def number(value):
     return result if math.isfinite(result) else None
 
 
+def number_limits(state):
+    keys = ("min_temp", "max_temp", "target_temp_step") if state.domain == "climate" else ("min", "max", "step")
+    low, high, step = (number(state.attributes.get(key)) for key in keys)
+    if low is not None and high is not None and step is not None and low < high and step > 0:
+        return low, high, step
+    return None
+
+
 def entity_kind(state):
     domain = state.domain
     if domain == "sensor":
@@ -47,10 +55,14 @@ def entity_kind(state):
         return "run"
     if domain == "switch":
         return domain
-    if domain in ("number", "input_number"):
-        limits = [number(state.attributes.get(key)) for key in ("min", "max", "step")]
-        if all(value is not None for value in limits) and limits[0] < limits[1] and limits[2] > 0:
+    if domain == "climate":
+        if (state.attributes.get("preset_mode") in (None, "room")
+            and state.attributes.get("temperature_unit") in SUPPORTED_UNITS["temperature"]
+            and number(state.attributes.get("temperature")) is not None
+            and number_limits(state) is not None):
             return "number"
+    if domain in ("number", "input_number") and number_limits(state) is not None:
+        return "number"
     return None
 
 
@@ -85,6 +97,7 @@ class PointExchange:
         self.paused_controls = sorted(set(paused_controls) - self.control_ids - {"none"})
         self.exchange = exchange
         self.supported = None
+        self.climate_supported = False
         self.point_statuses = None
         self.acknowledgments = {}
         self.seen = {}
@@ -95,25 +108,32 @@ class PointExchange:
             state = self.hass.states.get(entity_id)
             if state is None or (kind := entity_kind(state)) is None:
                 continue
-            unit = state.attributes.get("unit_of_measurement") or ""
+            thermostat = state.domain == "climate"
+            if thermostat and not self.climate_supported:
+                continue
+            unit_key = "temperature_unit" if thermostat else "unit_of_measurement"
+            unit = state.attributes.get(unit_key) or ""
+            can_read = kind != "run" and entity_id not in self.paused_readings and (
+                entity_id in self.read_ids or (kind == "number" and entity_id in self.control_ids)
+            )
             if entity_id not in self.control_ids:
                 if kind == "run":
                     continue
                 kind = {"number": "numeric", "switch": "binary"}.get(kind, kind)
             entity = {
                 "entity_id": entity_id, "kind": kind, "unit": unit,
-                "read": kind != "run" and entity_id in self.read_ids,
+                "read": can_read,
                 "name": state.name[:120], "device": entity_device(self.hass, entity_id)[:120],
             }
             if kind == "number":
-                entity.update({key: number(state.attributes[key]) for key in ("min", "max", "step")})
+                entity.update(zip(("min", "max", "step"), number_limits(state)))
             entities.append(entity)
-            if kind == "run" or entity_id not in self.read_ids:
+            if not can_read:
                 continue
             if kind in ("switch", "binary"):
                 value = state.state == STATE_ON if state.state in (STATE_ON, STATE_OFF) else None
             else:
-                value = number(state.state)
+                value = number(state.attributes.get("temperature") if thermostat else state.state)
             if value is not None:
                 readings.append({"entity_id": entity_id, "value": value, "unit": unit,
                                  "measured_at": state.last_updated.isoformat()})
@@ -129,6 +149,7 @@ class PointExchange:
                 self.supported = False
             else:
                 self.supported = result.get("api_version") == 1
+                self.climate_supported = "climate_setpoint" in result.get("capabilities", [])
         if not self.supported:
             return False
 
@@ -140,6 +161,7 @@ class PointExchange:
         })
         if result.get("api_version") != 1 or not isinstance(result.get("commands"), list):
             raise ExchangeError("Husboken returned an invalid sync response")
+        self.climate_supported = "climate_setpoint" in result.get("capabilities", [])
         overview = result.get("point_statuses")
         self.point_statuses = overview if isinstance(overview, list) and all(
             isinstance(point, dict)
@@ -203,14 +225,18 @@ class PointExchange:
             if operation == "set_number" and kind == "number":
                 if not isinstance(value, (int, float)) or number(value) is None:
                     return "denied"
-                low, high, step = (number(state.attributes[key]) for key in ("min", "max", "step"))
+                low, high, step = number_limits(state)
                 if not low <= value <= high:
                     return "denied"
                 steps = (value - low) / step
                 if not math.isfinite(steps) or abs(steps - round(steps)) >= 0.000001:
                     return "denied"
-                data["value"] = value
-                await self.hass.services.async_call(state.domain, "set_value", data, blocking=True)
+                if state.domain == "climate":
+                    data["temperature"] = value
+                    await self.hass.services.async_call("climate", "set_temperature", data, blocking=True)
+                else:
+                    data["value"] = value
+                    await self.hass.services.async_call(state.domain, "set_value", data, blocking=True)
             elif operation == "set_switch" and kind == "switch" and isinstance(value, bool):
                 await self.hass.services.async_call("switch", "turn_on" if value else "turn_off", data, blocking=True)
             elif operation == "run_automation" and state.domain == "automation" and state.state == STATE_ON:
