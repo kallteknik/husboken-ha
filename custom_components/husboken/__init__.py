@@ -48,6 +48,8 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
         self.automation = options.get(CONF_AUTOMATION, "none")
         self.points = PointExchange(
             hass, read_ids, control_ids, self._exchange,
+            paused_readings=set(options.get(CONF_SHARED_READINGS, ())) - set(read_ids),
+            paused_controls=set(options.get(CONF_SHARED_CONTROLS, ())) - set(control_ids),
         )
         self.last_contact = None
         self.last_error = None

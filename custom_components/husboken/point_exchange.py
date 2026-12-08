@@ -77,10 +77,12 @@ def entity_options(hass):
 class PointExchange:
     """Only configured entities can be shared or receive commands."""
 
-    def __init__(self, hass, read_ids, control_ids, exchange):
+    def __init__(self, hass, read_ids, control_ids, exchange, *, paused_readings=(), paused_controls=()):
         self.hass = hass
         self.read_ids = frozenset(read_ids) - {"none"}
         self.control_ids = frozenset(control_ids)
+        self.paused_readings = sorted(set(paused_readings) - self.read_ids - {"none"})
+        self.paused_controls = sorted(set(paused_controls) - self.control_ids - {"none"})
         self.exchange = exchange
         self.supported = None
         self.point_statuses = None
@@ -100,6 +102,7 @@ class PointExchange:
                 kind = {"number": "numeric", "switch": "binary"}.get(kind, kind)
             entity = {
                 "entity_id": entity_id, "kind": kind, "unit": unit,
+                "read": kind != "run" and entity_id in self.read_ids,
                 "name": state.name[:120], "device": entity_device(self.hass, entity_id)[:120],
             }
             if kind == "number":
@@ -132,6 +135,7 @@ class PointExchange:
         entities, readings = self.snapshot()
         result = await self.exchange({
             "operation": "sync_v1", "entities": entities, "readings": readings, "poll": True,
+            "paused_readings": self.paused_readings, "paused_controls": self.paused_controls,
             "acknowledgments": self.pending_acks(),
         })
         if result.get("api_version") != 1 or not isinstance(result.get("commands"), list):
@@ -141,6 +145,7 @@ class PointExchange:
             isinstance(point, dict)
             and isinstance(point.get("id"), str)
             and point.get("status") in ("connected", "not_connected", "paused")
+            and ("source" not in point or isinstance(point["source"], str))
             for point in overview
         ) else None
         self.consume_acks(result)

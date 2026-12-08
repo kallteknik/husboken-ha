@@ -2,7 +2,7 @@
 
 I utvecklingsversionen öppnar du integrationens inställningar och väljer **Dela med Husboken**. Välj vilka entiteter Husboken får läsa och styra. På nästa sida kan du avmarkera en entitet för att pausa den utan att ta bort valet. Välj sedan vilken kopplingspunkt en entitet används för i Husboken.
 
-Den skrivskyddade kopplingsöversikten väntar på att Husbokens webbprojekt skickar fältet `point_statuses` i svaret på ordinarie `sync_v1`. Fältet ska innehålla samtliga kopplingspunkter som en lista med `id`, `status` (`connected`, `not_connected` eller `paused`) och, när känd, `source`. För att webbprojektet ska kunna skilja paus från en tillfälligt otillgänglig entitet behöver nästa protokolländring även rapportera pausad läsning och styrning separat från den aktiva katalogen.
+Den skrivskyddade kopplingsöversikten läser `point_statuses` från `sync_v1`. Varje punkt har `id`, `status` och vid sparad koppling `source` som ett HA-entitets-ID i textform. HA skickar `paused_readings` och `paused_controls` med den aktiva katalogen, så att en paus i den ena behörigheten kan gälla samtidigt som den andra är aktiv.
 
 Version 0.1.0 är en provversion som har installerats och testats på Home Assistant OS 18.5 med Core 2026.12.0. Den använder Husbokens befintliga HA-mottagare och behöver ingen ny databasmigrering.
 
