@@ -19,7 +19,10 @@
         "description": "Den valda automationen kan startas av en testbegäran från Husboken. Välj en automation som bara utför en ofarlig teståtgärd.",
         "data": {
           "sensor": "Temperatursensor",
-          "automation": "Valfri testautomation"
+          "automation": "Valfri testautomation",
+          "extra_sensors": "Extra temperatursensorer (högst fyra)",
+          "shared_readings": "Dela mätvärden",
+          "shared_controls": "Tillåt styrning från Husboken"
         }
       }
     },
@@ -28,7 +31,9 @@
       "invalid_auth": "Anslutningsnyckeln är ogiltig.",
       "cannot_connect": "Anslutningen till Husboken kunde inte verifieras.",
       "invalid_selection": "Välj ett tillgängligt alternativ.",
-      "no_temperature_devices": "Ingen enhet med temperatursensor hittades."
+      "no_temperature_devices": "Ingen enhet med temperatursensor hittades.",
+      "duplicate_sensor": "Välj varje sensor bara en gång.",
+      "too_many_sensors": "Välj högst fyra extra temperatursensorer."
     },
     "abort": {
       "already_configured": "Anslutningen är redan konfigurerad."
@@ -53,13 +58,18 @@
         "description": "Den valda automationen kan startas av en testbegäran från Husboken. Välj en automation som bara utför en ofarlig teståtgärd.",
         "data": {
           "sensor": "Temperatursensor",
-          "automation": "Valfri testautomation"
+          "automation": "Valfri testautomation",
+          "extra_sensors": "Extra temperatursensorer (högst fyra)",
+          "shared_readings": "Dela mätvärden",
+          "shared_controls": "Tillåt styrning från Husboken"
         }
       }
     },
     "error": {
       "invalid_selection": "Välj ett tillgängligt alternativ.",
-      "no_temperature_devices": "Ingen enhet med temperatursensor hittades."
+      "no_temperature_devices": "Ingen enhet med temperatursensor hittades.",
+      "duplicate_sensor": "Välj varje sensor bara en gång.",
+      "too_many_sensors": "Välj högst fyra extra temperatursensorer."
     }
   },
   "entity": {

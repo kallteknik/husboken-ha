@@ -19,7 +19,10 @@
         "description": "The selected automation can be triggered by an incoming Husboken test request. Choose an automation that only performs a harmless test action.",
         "data": {
           "sensor": "Temperature sensor",
-          "automation": "Optional test automation"
+          "automation": "Optional test automation",
+          "extra_sensors": "Additional temperature sensors (up to four)",
+          "shared_readings": "Share readings",
+          "shared_controls": "Allow control from Husboken"
         }
       }
     },
@@ -28,7 +31,9 @@
       "invalid_auth": "The connection key is invalid.",
       "cannot_connect": "Could not verify the connection to Husboken.",
       "invalid_selection": "Choose an available item.",
-      "no_temperature_devices": "No devices with a temperature sensor were found."
+      "no_temperature_devices": "No devices with a temperature sensor were found.",
+      "duplicate_sensor": "Select each sensor only once.",
+      "too_many_sensors": "Select up to four additional temperature sensors."
     },
     "abort": {
       "already_configured": "This connection is already configured."
@@ -53,13 +58,18 @@
         "description": "The selected automation can be triggered by an incoming Husboken test request. Choose an automation that only performs a harmless test action.",
         "data": {
           "sensor": "Temperature sensor",
-          "automation": "Optional test automation"
+          "automation": "Optional test automation",
+          "extra_sensors": "Additional temperature sensors (up to four)",
+          "shared_readings": "Share readings",
+          "shared_controls": "Allow control from Husboken"
         }
       }
     },
     "error": {
       "invalid_selection": "Choose an available item.",
-      "no_temperature_devices": "No devices with a temperature sensor were found."
+      "no_temperature_devices": "No devices with a temperature sensor were found.",
+      "duplicate_sensor": "Select each sensor only once.",
+      "too_many_sensors": "Select up to four additional temperature sensors."
     }
   },
   "entity": {

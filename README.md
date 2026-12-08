@@ -2,11 +2,13 @@
 
 Version 0.1.0 är en provversion som har installerats och testats på Home Assistant OS 18.5 med Core 2026.12.0. Den använder Husbokens befintliga HA-mottagare och behöver ingen ny databasmigrering.
 
-## Installera via HACS
+## Installera via Marketplace
 
-När det publika GitHub-repot är tillgängligt öppnar du **HACS → ⋮ → Custom repositories**. Lägg till repots adress, välj **Integration**, öppna **Husboken** i HACS och välj **Download**. Starta sedan om Home Assistant och följ steg 3–6 nedan.
+I Home Assistant 2026.11 eller senare öppnar du **Settings → Marketplace → Add from link**. Ange `kallteknik/husboken-ha` och välj **Add**. Välj **Integration** om Marketplace frågar efter typ. Öppna **Husboken**, välj **Install** och följ eventuell uppmaning att starta om Home Assistant. Kontrollera under **Marketplace → Installed** att Husboken finns med.
 
-Om Husboken redan är installerad manuellt ska HACS använda samma domän, `husboken`, och samma mapp i `custom_components`. Behåll den befintliga anslutningen i **Devices & services** och kontrollera efter omstart att sensorvalet finns kvar och att **Synka nu** fungerar.
+I Home Assistant 2026.10 eller äldre öppnar du **HACS → ⋮ → Custom repositories**, lägger till samma repo som **Integration** och väljer **Download** på Husbokens sida. Starta sedan om Home Assistant.
+
+Vid en ny installation följer du steg 3–6 nedan. Om Husboken redan är konfigurerad behåller du den befintliga anslutningen i **Devices & services**. Kontrollera att sensorvalet finns kvar och följ steg 5–6 för att verifiera båda riktningarna.
 
 ## Installera på Home Assistant OS
 
@@ -19,14 +21,14 @@ Om Husboken redan är installerad manuellt ska HACS använda samma domän, `husb
 
 ## Provversionens omfattning
 
-En temperatursensor delas per anslutning. Den behöver tillhöra en HA-enhet och ha enhetsklassen temperatur. Integrationens inställningar i **Devices & services** låter dig byta sensor och testautomation.
+I den publicerade versionen 0.1.0 delas en temperatursensor per anslutning. Utvecklingsversionen låter dig välja upp till fyra extra temperatursensorer i integrationens inställningar under **Devices & services**. Sensorerna kan tillhöra olika HA-enheter och behöver ha enhetsklassen temperatur. I Husboken kopplas de till Innetemperatur, Utetemperatur och Extra temperatur 1–3 när respektive kopplingspunkt finns i webbgränssnittet.
 
-Integrationen hämtar köade testnotiser ungefär var 30:e sekund och skickar endast en ny temperaturavläsning när den har ändrats. En godkänd testautomation kan startas i samband med testnotisen. HA kontrollerar automationens villkor. Husbokens kvittens avser notisen och bekräftar inte att automationen körde klart.
+Integrationen hämtar köade testnotiser ungefär var 30:e sekund och skickar nya temperaturavläsningar när de ändras. En godkänd testautomation kan startas i samband med testnotisen. HA kontrollerar automationens villkor. Husbokens kvittens avser notisen och bekräftar inte att automationen körde klart.
 
 Håll nyckeln privat. Vid ny nyckel behöver du i denna provversion ta bort anslutningen från HA och lägga till den på nytt. Inga nycklar följer med paketet.
 
-## Publicera första versionen
+### Kopplingspunkter i Husboken (0.2.0)
 
-Använd ett separat publikt GitHub-repo för den här mappens innehåll. Filerna `hacs.json`, `README.md` och `LICENSE` hör till repots rot. Lägg till repobeskrivning och ämnesord på GitHub. Fyll i underhållarens GitHub-namn i `codeowners` och adressen till repots ärenden i `issue_tracker` i integrationens `manifest.json`.
+Uppdatera Husbokens webbprojekt med databasmigration 039 innan du aktiverar den nya synkningen. Öppna integrationens inställningar i Home Assistant. Välj vilka entiteter som får delas under **Dela mätvärden** och vilka som får styras under **Tillåt styrning från Husboken**. Om du bara vill dela energi eller effekt kan du välja strecket som första enhet. Befintliga temperaturval följer med vid uppgradering.
 
-Skapa en GitHub-release med taggen `v0.1.0`. Prova installation via **Custom repositories** på en HA-instans och verifiera anslutning, sensorvärde och testnotis. Kontrollera vid nästa release att HACS kan uppdatera integrationen och behålla dess inställningar.
+Kör **Sync now**. Öppna sedan **Konto → Husböcker → Inställningar → Home Assistant → Kopplingspunkter** i Husboken. Välj källor och provkör en tillåten funktion. Kontrollera kvittensen och eventuellt återläst värde efter nästa synkronisering.

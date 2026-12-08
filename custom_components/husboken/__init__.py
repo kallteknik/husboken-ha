@@ -15,7 +15,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt
 
 from .client import ExchangeError, HusbokenClient
-from .const import CONF_AUTOMATION, CONF_SENSOR, DOMAIN
+from .const import (
+    CONF_AUTOMATION, CONF_EXTRA_SENSORS, CONF_SENSOR,
+    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DOMAIN,
+)
+from .point_exchange import PointExchange
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR]
 LOGGER = getLogger(__name__)
@@ -31,12 +35,18 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
         self.client = HusbokenClient(
             async_get_clientsession(hass), options[CONF_URL], options[CONF_API_TOKEN]
         )
-        self.source = options[CONF_SENSOR]
+        self.sources = tuple(dict.fromkeys(
+            [options[CONF_SENSOR], *options.get(CONF_EXTRA_SENSORS, [])]
+        ))
         self.automation = options[CONF_AUTOMATION]
+        self.points = PointExchange(
+            hass, (*self.sources, *options.get(CONF_SHARED_READINGS, [])),
+            options.get(CONF_SHARED_CONTROLS, []), self._exchange,
+        )
         self.last_contact = None
         self.last_error = None
         self._pending_ack = None
-        self._last_reading = None
+        self._last_readings = {}
         self.device = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name="Husboken",
@@ -49,8 +59,8 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
         self.last_contact = dt.utcnow()
         return result
 
-    async def _send_reading(self) -> None:
-        state = self.hass.states.get(self.source)
+    async def _send_reading(self, source: str) -> None:
+        state = self.hass.states.get(source)
         if state is None or state.attributes.get("device_class") != "temperature":
             raise ExchangeError("Temperature sensor missing or unavailable")
         unit = state.attributes.get("unit_of_measurement")
@@ -61,17 +71,17 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
         if not math.isfinite(value) or not isinstance(unit, str) or not unit.strip():
             raise ExchangeError("Temperature value or unit is invalid")
         reading = (value, unit, state.last_updated)
-        if reading == self._last_reading:
+        if reading == self._last_readings.get(source):
             return
         result = await self._exchange({
-            "entity_id": self.source,
+            "entity_id": source,
             "value": value,
             "unit": unit,
             "measured_at": state.last_updated.isoformat(),
         })
         if result.get("status") not in {"accepted", "unchanged", "ignored_older"}:
             raise ExchangeError("Husboken did not accept the reading")
-        self._last_reading = reading
+        self._last_readings[source] = reading
 
     async def _acknowledge(self) -> None:
         if self._pending_ack is None:
@@ -141,13 +151,21 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
         self.last_error = None
         try:
             await self._poll()
+            if await self.points.sync():
+                return
         except (ExchangeError, HomeAssistantError) as error:
             self.last_error = str(error) if isinstance(error, ExchangeError) else "HA action failed"
             raise UpdateFailed(self.last_error) from None
-        try:
-            await self._send_reading()
-        except ExchangeError as error:
-            self.last_error = str(error)
+        reading_errors = []
+        for source in self.sources:
+            if source == "none":
+                continue
+            try:
+                await self._send_reading(source)
+            except ExchangeError as error:
+                reading_errors.append(f"{source}: {error}")
+        if reading_errors:
+            self.last_error = " | ".join(reading_errors)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
