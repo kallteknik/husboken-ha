@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Anslut till Husboken",
+        "data": {
+          "url": "Mottagarens adress",
+          "api_token": "Anslutningsnyckel"
+        }
+      },
+      "device": {
+        "title": "Välj enhet",
+        "data": {
+          "device": "Enhet"
+        }
+      },
+      "entities": {
+        "title": "Välj entiteter",
+        "description": "Den valda automationen kan startas av en testbegäran från Husboken. Välj en automation som bara utför en ofarlig teståtgärd.",
+        "data": {
+          "sensor": "Temperatursensor",
+          "automation": "Valfri testautomation"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Ange mottagarens HTTPS-adress utan frågeparametrar.",
+      "invalid_auth": "Anslutningsnyckeln är ogiltig.",
+      "cannot_connect": "Anslutningen till Husboken kunde inte verifieras.",
+      "invalid_selection": "Välj ett tillgängligt alternativ.",
+      "no_temperature_devices": "Ingen enhet med temperatursensor hittades."
+    },
+    "abort": {
+      "already_configured": "Anslutningen är redan konfigurerad."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Välj enhet",
+        "data": {
+          "device": "Enhet"
+        }
+      },
+      "device": {
+        "title": "Välj enhet",
+        "data": {
+          "device": "Enhet"
+        }
+      },
+      "entities": {
+        "title": "Välj entiteter",
+        "description": "Den valda automationen kan startas av en testbegäran från Husboken. Välj en automation som bara utför en ofarlig teståtgärd.",
+        "data": {
+          "sensor": "Temperatursensor",
+          "automation": "Valfri testautomation"
+        }
+      }
+    },
+    "error": {
+      "invalid_selection": "Välj ett tillgängligt alternativ.",
+      "no_temperature_devices": "Ingen enhet med temperatursensor hittades."
+    }
+  },
+  "entity": {
+    "button": {
+      "sync_now": {
+        "name": "Synka nu"
+      }
+    },
+    "sensor": {
+      "last_contact": {
+        "name": "Senaste kontakt"
+      },
+      "last_error": {
+        "name": "Senaste fel"
+      }
+    },
+    "binary_sensor": {
+      "connection": {
+        "name": "Anslutning"
+      }
+    }
+  }
+}

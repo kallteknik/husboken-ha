@@ -1,0 +1,11 @@
+{
+  "domain": "husboken",
+  "name": "Husboken",
+  "codeowners": ["@kallteknik"],
+  "config_flow": true,
+  "documentation": "https://github.com/kallteknik/husboken-ha#readme",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/kallteknik/husboken-ha/issues",
+  "version": "0.1.0"
+}

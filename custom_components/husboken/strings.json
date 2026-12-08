@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Husboken",
+        "data": {
+          "url": "Receiver URL",
+          "api_token": "Connection key"
+        }
+      },
+      "device": {
+        "title": "Choose a device",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "entities": {
+        "title": "Choose entities",
+        "description": "The selected automation can be triggered by an incoming Husboken test request. Choose an automation that only performs a harmless test action.",
+        "data": {
+          "sensor": "Temperature sensor",
+          "automation": "Optional test automation"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an HTTPS receiver URL without a query string.",
+      "invalid_auth": "The connection key is invalid.",
+      "cannot_connect": "Could not verify the connection to Husboken.",
+      "invalid_selection": "Choose an available item.",
+      "no_temperature_devices": "No devices with a temperature sensor were found."
+    },
+    "abort": {
+      "already_configured": "This connection is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Choose a device",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "device": {
+        "title": "Choose a device",
+        "data": {
+          "device": "Device"
+        }
+      },
+      "entities": {
+        "title": "Choose entities",
+        "description": "The selected automation can be triggered by an incoming Husboken test request. Choose an automation that only performs a harmless test action.",
+        "data": {
+          "sensor": "Temperature sensor",
+          "automation": "Optional test automation"
+        }
+      }
+    },
+    "error": {
+      "invalid_selection": "Choose an available item.",
+      "no_temperature_devices": "No devices with a temperature sensor were found."
+    }
+  },
+  "entity": {
+    "button": {
+      "sync_now": {
+        "name": "Sync now"
+      }
+    },
+    "sensor": {
+      "last_contact": {
+        "name": "Last contact"
+      },
+      "last_error": {
+        "name": "Last error"
+      }
+    },
+    "binary_sensor": {
+      "connection": {
+        "name": "Connection"
+      }
+    }
+  }
+}

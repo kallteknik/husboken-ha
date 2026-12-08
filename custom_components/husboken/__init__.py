@@ -1,0 +1,160 @@
+"""Husboken Home Assistant integration."""
+
+import math
+import re
+from datetime import timedelta
+from logging import getLogger
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_API_TOKEN, CONF_URL, Platform, STATE_ON
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt
+
+from .client import ExchangeError, HusbokenClient
+from .const import CONF_AUTOMATION, CONF_SENSOR, DOMAIN
+
+PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR]
+LOGGER = getLogger(__name__)
+
+
+class HusbokenCoordinator(DataUpdateCoordinator[None]):
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass, LOGGER, config_entry=entry, name=DOMAIN,
+            update_interval=timedelta(seconds=30),
+        )
+        options = {**entry.data, **entry.options}
+        self.client = HusbokenClient(
+            async_get_clientsession(hass), options[CONF_URL], options[CONF_API_TOKEN]
+        )
+        self.source = options[CONF_SENSOR]
+        self.automation = options[CONF_AUTOMATION]
+        self.last_contact = None
+        self.last_error = None
+        self._pending_ack = None
+        self._last_reading = None
+        self.device = DeviceInfo(
+            identifiers={(DOMAIN, entry.entry_id)},
+            name="Husboken",
+            manufacturer="Husboken",
+            entry_type=DeviceEntryType.SERVICE,
+        )
+
+    async def _exchange(self, payload: dict) -> dict:
+        result = await self.client.exchange(payload)
+        self.last_contact = dt.utcnow()
+        return result
+
+    async def _send_reading(self) -> None:
+        state = self.hass.states.get(self.source)
+        if state is None or state.attributes.get("device_class") != "temperature":
+            raise ExchangeError("Temperature sensor missing or unavailable")
+        unit = state.attributes.get("unit_of_measurement")
+        try:
+            value = float(state.state)
+        except ValueError:
+            raise ExchangeError("Temperature sensor has no numeric value") from None
+        if not math.isfinite(value) or not isinstance(unit, str) or not unit.strip():
+            raise ExchangeError("Temperature value or unit is invalid")
+        reading = (value, unit, state.last_updated)
+        if reading == self._last_reading:
+            return
+        result = await self._exchange({
+            "entity_id": self.source,
+            "value": value,
+            "unit": unit,
+            "measured_at": state.last_updated.isoformat(),
+        })
+        if result.get("status") not in {"accepted", "unchanged", "ignored_older"}:
+            raise ExchangeError("Husboken did not accept the reading")
+        self._last_reading = reading
+
+    async def _acknowledge(self) -> None:
+        if self._pending_ack is None:
+            return
+        request_id, expires = self._pending_ack
+        if expires <= dt.utcnow():
+            self._pending_ack = None
+            raise ExchangeError("Test notification acknowledgment expired")
+        try:
+            result = await self._exchange({
+                "operation": "ack_notification", "id": request_id, "result": "shown"
+            })
+        except ExchangeError as error:
+            if error.status in {409, 422}:
+                self._pending_ack = None
+            raise
+        if result.get("status") != "acknowledged" or result.get("id") != request_id:
+            raise ExchangeError("Husboken did not confirm the acknowledgment")
+        self._pending_ack = None
+
+    async def _poll(self) -> None:
+        await self._acknowledge()
+        result = await self._exchange({"operation": "poll_notification"})
+        if result.get("status") != "ok":
+            raise ExchangeError("Husboken returned an unexpected poll response")
+        request = result.get("request")
+        if request is None:
+            return
+        if not isinstance(request, dict) or request.get("type") != "test_notification":
+            raise ExchangeError("Husboken returned an unsupported action")
+        request_id = request.get("id")
+        expiry = request.get("expires_at")
+        expires = dt.parse_datetime(expiry) if isinstance(expiry, str) else None
+        if (
+            not isinstance(request_id, str)
+            or not re.fullmatch(r"[a-f0-9]{32}", request_id)
+            or expires is None
+            or expires.tzinfo is None
+            or expires <= dt.utcnow()
+        ):
+            raise ExchangeError("Husboken returned an invalid or expired request")
+        await self.hass.services.async_call(
+            "persistent_notification", "create",
+            {
+                "title": "Test från Husboken",
+                "message": "Home Assistant har tagit emot testnotisen från Husboken.",
+                "notification_id": f"husboken_test_{request_id}",
+            },
+            blocking=True,
+        )
+        self._pending_ack = (request_id, expires)
+        try:
+            if self.automation != "none":
+                automation = self.hass.states.get(self.automation)
+                if automation is None or automation.state != STATE_ON:
+                    raise ExchangeError("Selected test automation is disabled or missing")
+                await self.hass.services.async_call(
+                    "automation", "trigger",
+                    {"entity_id": self.automation, "skip_condition": False},
+                    blocking=False,
+                )
+        finally:
+            # The server acknowledges the built-in notification, not automation completion.
+            await self._acknowledge()
+
+    async def _async_update_data(self) -> None:
+        self.last_error = None
+        try:
+            await self._poll()
+        except (ExchangeError, HomeAssistantError) as error:
+            self.last_error = str(error) if isinstance(error, ExchangeError) else "HA action failed"
+            raise UpdateFailed(self.last_error) from None
+        try:
+            await self._send_reading()
+        except ExchangeError as error:
+            self.last_error = str(error)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    entry.runtime_data = HusbokenCoordinator(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
