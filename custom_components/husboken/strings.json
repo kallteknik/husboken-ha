@@ -8,21 +8,19 @@
           "api_token": "Connection key"
         }
       },
-      "device": {
-        "title": "Choose a device",
+      "entities": {
+        "title": "Share with Husboken",
         "data": {
-          "device": "Device"
+          "shared_readings": "Share readings",
+          "shared_controls": "Allow control"
         }
       },
-      "entities": {
-        "title": "Choose entities",
-        "description": "The selected automation can be triggered by an incoming Husboken test request. Choose an automation that only performs a harmless test action.",
+      "active": {
+        "title": "Active sharing",
+        "description": "Uncheck an entity to pause it. Your selection is kept.",
         "data": {
-          "sensor": "Temperature sensor",
-          "automation": "Optional test automation",
-          "extra_sensors": "Additional temperature sensors (up to four)",
-          "shared_readings": "Share readings",
-          "shared_controls": "Allow control from Husboken"
+          "active_readings": "Active readings",
+          "active_controls": "Active controls"
         }
       }
     },
@@ -31,9 +29,7 @@
       "invalid_auth": "The connection key is invalid.",
       "cannot_connect": "Could not verify the connection to Husboken.",
       "invalid_selection": "Choose an available item.",
-      "no_temperature_devices": "No devices with a temperature sensor were found.",
-      "duplicate_sensor": "Select each sensor only once.",
-      "too_many_sensors": "Select up to four additional temperature sensors."
+      "too_many_entities": "Select up to 200 entities."
     },
     "abort": {
       "already_configured": "This connection is already configured."
@@ -41,35 +37,32 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Choose a device",
-        "data": {
-          "device": "Device"
-        }
-      },
-      "device": {
-        "title": "Choose a device",
-        "data": {
-          "device": "Device"
-        }
-      },
       "entities": {
-        "title": "Choose entities",
-        "description": "The selected automation can be triggered by an incoming Husboken test request. Choose an automation that only performs a harmless test action.",
+        "title": "Share with Husboken",
         "data": {
-          "sensor": "Temperature sensor",
-          "automation": "Optional test automation",
-          "extra_sensors": "Additional temperature sensors (up to four)",
           "shared_readings": "Share readings",
-          "shared_controls": "Allow control from Husboken"
+          "shared_controls": "Allow control"
+        }
+      },
+      "init": {
+        "title": "Share with Husboken",
+        "data": {
+          "shared_readings": "Share readings",
+          "shared_controls": "Allow control"
+        }
+      },
+      "active": {
+        "title": "Active sharing",
+        "description": "Uncheck an entity to pause it. Your selection is kept.",
+        "data": {
+          "active_readings": "Active readings",
+          "active_controls": "Active controls"
         }
       }
     },
     "error": {
       "invalid_selection": "Choose an available item.",
-      "no_temperature_devices": "No devices with a temperature sensor were found.",
-      "duplicate_sensor": "Select each sensor only once.",
-      "too_many_sensors": "Select up to four additional temperature sensors."
+      "too_many_entities": "Select up to 200 entities."
     }
   },
   "entity": {
@@ -84,6 +77,9 @@
       },
       "last_error": {
         "name": "Last error"
+      },
+      "point_overview": {
+        "name": "Connection point overview"
       }
     },
     "binary_sensor": {

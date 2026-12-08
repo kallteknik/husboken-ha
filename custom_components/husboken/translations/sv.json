@@ -8,21 +8,19 @@
           "api_token": "Anslutningsnyckel"
         }
       },
-      "device": {
-        "title": "Välj enhet",
+      "entities": {
+        "title": "Dela med Husboken",
         "data": {
-          "device": "Enhet"
+          "shared_readings": "Dela mätvärden",
+          "shared_controls": "Tillåt styrning"
         }
       },
-      "entities": {
-        "title": "Välj entiteter",
-        "description": "Den valda automationen kan startas av en testbegäran från Husboken. Välj en automation som bara utför en ofarlig teståtgärd.",
+      "active": {
+        "title": "Aktiv delning",
+        "description": "Avmarkera en entitet för att pausa den. Ditt val finns kvar.",
         "data": {
-          "sensor": "Temperatursensor",
-          "automation": "Valfri testautomation",
-          "extra_sensors": "Extra temperatursensorer (högst fyra)",
-          "shared_readings": "Dela mätvärden",
-          "shared_controls": "Tillåt styrning från Husboken"
+          "active_readings": "Aktiva mätvärden",
+          "active_controls": "Aktiv styrning"
         }
       }
     },
@@ -31,9 +29,7 @@
       "invalid_auth": "Anslutningsnyckeln är ogiltig.",
       "cannot_connect": "Anslutningen till Husboken kunde inte verifieras.",
       "invalid_selection": "Välj ett tillgängligt alternativ.",
-      "no_temperature_devices": "Ingen enhet med temperatursensor hittades.",
-      "duplicate_sensor": "Välj varje sensor bara en gång.",
-      "too_many_sensors": "Välj högst fyra extra temperatursensorer."
+      "too_many_entities": "Välj högst 200 entiteter."
     },
     "abort": {
       "already_configured": "Anslutningen är redan konfigurerad."
@@ -41,35 +37,32 @@
   },
   "options": {
     "step": {
-      "init": {
-        "title": "Välj enhet",
-        "data": {
-          "device": "Enhet"
-        }
-      },
-      "device": {
-        "title": "Välj enhet",
-        "data": {
-          "device": "Enhet"
-        }
-      },
       "entities": {
-        "title": "Välj entiteter",
-        "description": "Den valda automationen kan startas av en testbegäran från Husboken. Välj en automation som bara utför en ofarlig teståtgärd.",
+        "title": "Dela med Husboken",
         "data": {
-          "sensor": "Temperatursensor",
-          "automation": "Valfri testautomation",
-          "extra_sensors": "Extra temperatursensorer (högst fyra)",
           "shared_readings": "Dela mätvärden",
-          "shared_controls": "Tillåt styrning från Husboken"
+          "shared_controls": "Tillåt styrning"
+        }
+      },
+      "init": {
+        "title": "Dela med Husboken",
+        "data": {
+          "shared_readings": "Dela mätvärden",
+          "shared_controls": "Tillåt styrning"
+        }
+      },
+      "active": {
+        "title": "Aktiv delning",
+        "description": "Avmarkera en entitet för att pausa den. Ditt val finns kvar.",
+        "data": {
+          "active_readings": "Aktiva mätvärden",
+          "active_controls": "Aktiv styrning"
         }
       }
     },
     "error": {
       "invalid_selection": "Välj ett tillgängligt alternativ.",
-      "no_temperature_devices": "Ingen enhet med temperatursensor hittades.",
-      "duplicate_sensor": "Välj varje sensor bara en gång.",
-      "too_many_sensors": "Välj högst fyra extra temperatursensorer."
+      "too_many_entities": "Välj högst 200 entiteter."
     }
   },
   "entity": {
@@ -84,6 +77,9 @@
       },
       "last_error": {
         "name": "Senaste fel"
+      },
+      "point_overview": {
+        "name": "Kopplingsöversikt"
       }
     },
     "binary_sensor": {

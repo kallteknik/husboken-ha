@@ -83,6 +83,7 @@ class PointExchange:
         self.control_ids = frozenset(control_ids)
         self.exchange = exchange
         self.supported = None
+        self.point_statuses = None
         self.acknowledgments = {}
         self.seen = {}
 
@@ -104,7 +105,7 @@ class PointExchange:
             if kind == "number":
                 entity.update({key: number(state.attributes[key]) for key in ("min", "max", "step")})
             entities.append(entity)
-            if kind == "run":
+            if kind == "run" or entity_id not in self.read_ids:
                 continue
             if kind in ("switch", "binary"):
                 value = state.state == STATE_ON if state.state in (STATE_ON, STATE_OFF) else None
@@ -135,6 +136,13 @@ class PointExchange:
         })
         if result.get("api_version") != 1 or not isinstance(result.get("commands"), list):
             raise ExchangeError("Husboken returned an invalid sync response")
+        overview = result.get("point_statuses")
+        self.point_statuses = overview if isinstance(overview, list) and all(
+            isinstance(point, dict)
+            and isinstance(point.get("id"), str)
+            and point.get("status") in ("connected", "not_connected", "paused")
+            for point in overview
+        ) else None
         self.consume_acks(result)
         commands = []
         now = dt.utcnow()

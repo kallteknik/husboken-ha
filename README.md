@@ -1,5 +1,9 @@
 # Husboken för Home Assistant
 
+I utvecklingsversionen öppnar du integrationens inställningar och väljer **Dela med Husboken**. Välj vilka entiteter Husboken får läsa och styra. På nästa sida kan du avmarkera en entitet för att pausa den utan att ta bort valet. Välj sedan vilken kopplingspunkt en entitet används för i Husboken.
+
+Den skrivskyddade kopplingsöversikten väntar på att Husbokens webbprojekt skickar fältet `point_statuses` i svaret på ordinarie `sync_v1`. Fältet ska innehålla samtliga kopplingspunkter som en lista med `id`, `status` (`connected`, `not_connected` eller `paused`) och, när känd, `source`. För att webbprojektet ska kunna skilja paus från en tillfälligt otillgänglig entitet behöver nästa protokolländring även rapportera pausad läsning och styrning separat från den aktiva katalogen.
+
 Version 0.1.0 är en provversion som har installerats och testats på Home Assistant OS 18.5 med Core 2026.12.0. Den använder Husbokens befintliga HA-mottagare och behöver ingen ny databasmigrering.
 
 ## Installera via Marketplace

@@ -7,21 +7,17 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_API_TOKEN, CONF_DEVICE, CONF_URL
+from homeassistant.const import CONF_API_TOKEN, CONF_URL
 from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr, entity_registry as er, selector
+from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .client import ExchangeError, HusbokenClient, valid_url
 from .const import (
-    CONF_AUTOMATION, CONF_EXTRA_SENSORS, CONF_SENSOR, DEFAULT_URL, DOMAIN,
-    MAX_EXTRA_SENSORS, CONF_SHARED_CONTROLS, CONF_SHARED_READINGS,
+    CONF_ACTIVE_CONTROLS, CONF_ACTIVE_READINGS, CONF_EXTRA_SENSORS, CONF_SENSOR,
+    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DEFAULT_URL, DOMAIN,
 )
-
 from .point_exchange import entity_options
-
-NO_AUTOMATION = "none"
-NO_TEMPERATURE = "none"
 
 
 def dropdown(choices: dict[str, str], *, multiple: bool = False) -> selector.SelectSelector:
@@ -40,114 +36,84 @@ def dropdown(choices: dict[str, str], *, multiple: bool = False) -> selector.Sel
 class SourceSteps:
     """Shared device and entity steps for setup and later changes."""
 
-    _device: str
     _saved_sources: dict[str, Any] | None = None
 
-    def source_field(self, key: str, choices: dict[str, str], fallback=vol.UNDEFINED):
-        saved = (self._saved_sources or {}).get(key)
-        default = saved if saved in choices else fallback
-        return vol.Required(key, default=default)
-
-    def temperature_devices(self) -> dict[str, dict[str, str]]:
-        devices: dict[str, dict[str, str]] = {}
-        for entry in er.async_get(self.hass).entities.values():
-            if entry.disabled_by or not entry.device_id:
-                continue
-            state = self.hass.states.get(entry.entity_id)
-            if (
-                entry.domain == "sensor"
-                and state is not None
-                and state.attributes.get("device_class") == "temperature"
-            ):
-                devices.setdefault(entry.device_id, {})[entry.entity_id] = (
-                    f"{state.name} ({entry.entity_id})"
-                )
-        return devices
-
-    async def async_step_device(self, user_input: dict[str, Any] | None = None):
-        registry = dr.async_get(self.hass)
-        choices = {NO_TEMPERATURE: "—"}
-        for device_id in self.temperature_devices():
-            device = registry.async_get(device_id)
-            if device:
-                choices[device_id] = device.name_by_user or device.name or device_id
-        errors = {}
-        if user_input is not None:
-            if user_input[CONF_DEVICE] in choices:
-                self._device = user_input[CONF_DEVICE]
-                return await self.async_step_entities()
-            errors["base"] = "invalid_selection"
-        if not choices:
-            errors["base"] = "no_temperature_devices"
-        return self.async_show_form(
-            step_id="device",
-            data_schema=vol.Schema({self.source_field(CONF_DEVICE, choices): dropdown(choices)}),
-            errors=errors,
-        )
-
     async def async_step_entities(self, user_input: dict[str, Any] | None = None):
-        devices = self.temperature_devices()
-        sensors = devices.get(self._device, {NO_TEMPERATURE: "—"})
         readings, controls = entity_options(self.hass)
-        registry = dr.async_get(self.hass)
-        extra_choices = {}
-        for device_id, entities in devices.items():
-            device = registry.async_get(device_id)
-            if device:
-                device_name = device.name_by_user or device.name or device_id
-                extra_choices.update({
-                    entity_id: f"{device_name} · {label}"
-                    for entity_id, label in entities.items()
-                })
-        automations = {NO_AUTOMATION: "—"}
-        automations.update({
-            state.entity_id: f"{state.name} ({state.entity_id})"
-            for state in self.hass.states.async_all("automation")
-        })
+        saved = self._saved_sources or {}
+        saved_readings = saved.get(CONF_SHARED_READINGS, [])
+        if CONF_ACTIVE_READINGS not in saved:
+            saved_readings = list(dict.fromkeys([
+                *saved_readings, saved.get(CONF_SENSOR), *saved.get(CONF_EXTRA_SENSORS, []),
+            ]))
+        saved_controls = saved.get(CONF_SHARED_CONTROLS, [])
+        for entity_id in saved_readings:
+            if entity_id and entity_id != "none":
+                readings.setdefault(entity_id, entity_id)
+        for entity_id in saved_controls:
+            controls.setdefault(entity_id, entity_id)
+
         errors = {}
+        selected = user_input if user_input is not None else {
+            CONF_SHARED_READINGS: [item for item in saved_readings if item in readings],
+            CONF_SHARED_CONTROLS: saved_controls,
+        }
+        read_ids = selected.get(CONF_SHARED_READINGS, [])
+        control_ids = selected.get(CONF_SHARED_CONTROLS, [])
         if user_input is not None:
-            sensor = user_input[CONF_SENSOR]
-            extras = user_input.get(CONF_EXTRA_SENSORS, [])
-            automation = user_input[CONF_AUTOMATION]
-            shared_readings = user_input.get(CONF_SHARED_READINGS, [])
-            shared_controls = user_input.get(CONF_SHARED_CONTROLS, [])
-            if (len(set(shared_readings) | set(shared_controls) | set(extras) | {sensor}) > 200
-                or not set(shared_readings) <= readings.keys() or not set(shared_controls) <= controls.keys()):
+            if len(set(read_ids) | set(control_ids)) > 200:
+                errors["base"] = "too_many_entities"
+            elif not set(read_ids) <= readings.keys() or not set(control_ids) <= controls.keys():
                 errors["base"] = "invalid_selection"
-            elif len(extras) > MAX_EXTRA_SENSORS:
-                errors[CONF_EXTRA_SENSORS] = "too_many_sensors"
-            elif sensor in extras or len(set(extras)) != len(extras):
-                errors[CONF_EXTRA_SENSORS] = "duplicate_sensor"
-            elif sensor in sensors and all(extra in extra_choices for extra in extras) and automation in automations:
-                return self.finish_sources({
-                    CONF_DEVICE: self._device,
-                    CONF_SENSOR: sensor,
-                    CONF_EXTRA_SENSORS: extras,
-                    CONF_AUTOMATION: automation,
-                    CONF_SHARED_READINGS: shared_readings,
-                    CONF_SHARED_CONTROLS: shared_controls,
-                })
             else:
-                errors["base"] = "invalid_selection"
-        saved_extras = (self._saved_sources or {}).get(CONF_EXTRA_SENSORS, [])
+                self._chosen_readings = {key: readings[key] for key in read_ids}
+                self._chosen_controls = {key: controls[key] for key in control_ids}
+                if not read_ids and not control_ids:
+                    return self.finish_sources({
+                        CONF_SHARED_READINGS: [], CONF_SHARED_CONTROLS: [],
+                        CONF_ACTIVE_READINGS: [], CONF_ACTIVE_CONTROLS: [],
+                    })
+                return await self.async_step_active()
+
         return self.async_show_form(
             step_id="entities",
             data_schema=vol.Schema({
-                self.source_field(CONF_SENSOR, sensors): dropdown(sensors),
-                vol.Optional(
-                    CONF_EXTRA_SENSORS,
-                    default=[sensor for sensor in saved_extras if sensor in extra_choices],
-                ): dropdown(extra_choices, multiple=True),
-                self.source_field(CONF_AUTOMATION, automations, NO_AUTOMATION): dropdown(automations),
-                vol.Optional(CONF_SHARED_READINGS, default=[
-                    key for key in (self._saved_sources or {}).get(CONF_SHARED_READINGS, []) if key in readings
-                ]): dropdown(readings, multiple=True),
-                vol.Optional(CONF_SHARED_CONTROLS, default=[
-                    key for key in (self._saved_sources or {}).get(CONF_SHARED_CONTROLS, []) if key in controls
-                ]): dropdown(controls, multiple=True),
+                vol.Optional(CONF_SHARED_READINGS, default=read_ids): dropdown(readings, multiple=True),
+                vol.Optional(CONF_SHARED_CONTROLS, default=control_ids): dropdown(controls, multiple=True),
             }),
             errors=errors,
         )
+
+    async def async_step_active(self, user_input: dict[str, Any] | None = None):
+        saved = self._saved_sources or {}
+        errors = {}
+        schema = {}
+        active = {}
+        for active_key, shared_key, choices in (
+            (CONF_ACTIVE_READINGS, CONF_SHARED_READINGS, self._chosen_readings),
+            (CONF_ACTIVE_CONTROLS, CONF_SHARED_CONTROLS, self._chosen_controls),
+        ):
+            previous = set(saved.get(shared_key, []))
+            previously_active = set(saved.get(active_key, previous))
+            default = [key for key in choices if key not in previous or key in previously_active]
+            if choices:
+                schema[vol.Optional(active_key, default=default)] = selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[{"value": key, "label": label} for key, label in choices.items()],
+                        mode=selector.SelectSelectorMode.LIST,
+                        multiple=True,
+                    )
+                )
+            active[active_key] = (user_input or {}).get(active_key, [])
+            if not set(active[active_key]) <= choices.keys():
+                errors["base"] = "invalid_selection"
+        if user_input is not None and not errors:
+            return self.finish_sources({
+                CONF_SHARED_READINGS: list(self._chosen_readings),
+                CONF_SHARED_CONTROLS: list(self._chosen_controls),
+                **active,
+            })
+        return self.async_show_form(step_id="active", data_schema=vol.Schema(schema), errors=errors)
 
 
 class HusbokenConfigFlow(SourceSteps, config_entries.ConfigFlow, domain=DOMAIN):
@@ -176,7 +142,7 @@ class HusbokenConfigFlow(SourceSteps, config_entries.ConfigFlow, domain=DOMAIN):
                         await self.async_set_unique_id(hashlib.sha256(token.encode()).hexdigest())
                         self._abort_if_unique_id_configured()
                         self._connection = {CONF_URL: url, CONF_API_TOKEN: token}
-                        return await self.async_step_device()
+                        return await self.async_step_entities()
                     errors["base"] = "cannot_connect"
         return self.async_show_form(
             step_id="user",
@@ -201,7 +167,7 @@ class HusbokenConfigFlow(SourceSteps, config_entries.ConfigFlow, domain=DOMAIN):
 class HusbokenOptionsFlow(SourceSteps, config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
         self._saved_sources = {**self.config_entry.data, **self.config_entry.options}
-        return await self.async_step_device(user_input)
+        return await self.async_step_entities(user_input)
 
     def finish_sources(self, sources: dict):
-        return self.async_create_entry(title="", data=sources)
+        return self.async_create_entry(title="", data={**self.config_entry.options, **sources})

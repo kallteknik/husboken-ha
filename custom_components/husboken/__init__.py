@@ -16,7 +16,7 @@ from homeassistant.util import dt
 
 from .client import ExchangeError, HusbokenClient
 from .const import (
-    CONF_AUTOMATION, CONF_EXTRA_SENSORS, CONF_SENSOR,
+    CONF_ACTIVE_CONTROLS, CONF_ACTIVE_READINGS, CONF_AUTOMATION, CONF_EXTRA_SENSORS, CONF_SENSOR,
     CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DOMAIN,
 )
 from .point_exchange import PointExchange
@@ -36,12 +36,18 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
             async_get_clientsession(hass), options[CONF_URL], options[CONF_API_TOKEN]
         )
         self.sources = tuple(dict.fromkeys(
-            [options[CONF_SENSOR], *options.get(CONF_EXTRA_SENSORS, [])]
+            [options.get(CONF_SENSOR, "none"), *options.get(CONF_EXTRA_SENSORS, [])]
         ))
-        self.automation = options[CONF_AUTOMATION]
+        control_ids = options.get(CONF_ACTIVE_CONTROLS, options.get(CONF_SHARED_CONTROLS, []))
+        read_ids = options.get(
+            CONF_ACTIVE_READINGS,
+            [*self.sources, *options.get(CONF_SHARED_READINGS, []), *control_ids],
+        )
+        if CONF_ACTIVE_READINGS in options:
+            self.sources = tuple(source for source in self.sources if source in read_ids)
+        self.automation = options.get(CONF_AUTOMATION, "none")
         self.points = PointExchange(
-            hass, (*self.sources, *options.get(CONF_SHARED_READINGS, [])),
-            options.get(CONF_SHARED_CONTROLS, []), self._exchange,
+            hass, read_ids, control_ids, self._exchange,
         )
         self.last_contact = None
         self.last_error = None
