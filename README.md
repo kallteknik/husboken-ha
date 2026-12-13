@@ -20,10 +20,10 @@ För manuell installation kopierar du mappen `custom_components/husboken` från 
 
 ## Koppla och använd i Husboken
 
-Under **Home Assistant → Kopplingspunkter** väljer du källa och eventuellt visningsnamn. De 25 punkterna omfattar total energiförbrukning, momentan effekt, fem temperaturer, tre justerbara värden med status, tre eluttag med status och effekt samt tre automationer eller skript.
+Under **Home Assistant → Kopplingspunkter** väljer du källa och eventuellt visningsnamn. De fem fasta punkterna har full historik. Under **Lägg till kopplingspunkt** skapar du valfria punkter för mätvärden, Av/På-status, justerbara värden, justerbart Av/På eller körning av automationer och skript.
 
-- **Mätvärden.** Den infällda raden visar senaste värdet. Öppna raden för källa, enhet, mättid och historikval där det är tillgängligt. **Spara historik** är av som standard. Historiken sparas per kopplingspunkt och finns kvar vid källbyte.
-- **Styrning.** Skicka det önskade värdet eller läget från punkten. HA hämtar begäran vid nästa synk och kontrollerar att den fortfarande är tillåten. Kvittensen och det återlästa värdet visas separat. Automationer startas med sina villkor aktiva.
+- **Mätvärden.** Den infällda raden visar senaste värdet. Öppna raden för källa, enhet, mättid och historikval där det är tillgängligt. För valfria punkter med avläsning är **Spara historik** av som standard. Historiken sparas per kopplingspunkt och finns kvar vid källbyte.
+- **Styrning.** Skicka det önskade värdet eller läget från punkten. HA hämtar begäran vid nästa synk och kontrollerar att den fortfarande är tillåten. Kvittensen och det återlästa värdet visas separat. Automationer startas med sina villkor aktiva. Från v0.2.6 stöds också uttryckliga På- och Av-kommandon till input_boolean. Läsning och styrning kan delas och pausas separat.
 - **Termostat.** Från v0.2.4 kan en termostat med ett enskilt temperaturbörvärde väljas som källa för **Justerbart värde**. Med stöd för termostatstyrning på webbservern visas **Inställd temperatur**, och **Önskad temperatur** förifylls från det återlästa börvärdet när värdet passar termostatens intervall och steg. Kommandot ändrar börvärdet med samma driftläge.
 - **Paus och översikt.** En pausad behörighet visas som **Delning pausad** i Husboken. Efter återaktivering används den sparade källan igen. I HA visar sensorn **Connection point overview** antalet kopplade punkter. Alla punkter med status och källa finns i sensorattributet `points`.
 

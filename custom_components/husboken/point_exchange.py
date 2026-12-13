@@ -3,6 +3,7 @@
 import math
 from datetime import timedelta
 import re
+from uuid import uuid4
 
 from homeassistant.const import STATE_ON, STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Context, callback
@@ -53,8 +54,8 @@ def entity_kind(state):
         return "binary"
     if domain in ("automation", "script"):
         return "run"
-    if domain == "switch":
-        return domain
+    if domain in ("switch", "input_boolean"):
+        return "switch"
     if domain == "climate":
         if (state.attributes.get("preset_mode") in (None, "room")
             and state.attributes.get("temperature_unit") in SUPPORTED_UNITS["temperature"]
@@ -98,6 +99,7 @@ class PointExchange:
         self.exchange = exchange
         self.supported = None
         self.climate_supported = False
+        self.capabilities = set()
         self.point_statuses = None
         self.sent_readings = {}
         self.acknowledgments = {}
@@ -110,12 +112,15 @@ class PointExchange:
             if state is None or (kind := entity_kind(state)) is None:
                 continue
             thermostat = state.domain == "climate"
+            if state.domain == "input_boolean" and "input_boolean" not in self.capabilities:
+                continue
             if thermostat and not self.climate_supported:
                 continue
             unit_key = "temperature_unit" if thermostat else "unit_of_measurement"
             unit = state.attributes.get(unit_key) or ""
             can_read = kind != "run" and entity_id not in self.paused_readings and (
-                entity_id in self.read_ids or (kind == "number" and entity_id in self.control_ids)
+                entity_id in self.read_ids or ("independent_read_control" not in self.capabilities
+                                              and kind == "number" and entity_id in self.control_ids)
             )
             if entity_id not in self.control_ids:
                 if kind == "run":
@@ -123,7 +128,7 @@ class PointExchange:
                 kind = {"number": "numeric", "switch": "binary"}.get(kind, kind)
             entity = {
                 "entity_id": entity_id, "kind": kind, "unit": unit,
-                "read": can_read,
+                "read": can_read, "control": entity_id in self.control_ids and kind in CONTROL_KINDS,
                 "name": state.name[:120], "device": entity_device(self.hass, entity_id)[:120],
             }
             if kind == "number":
@@ -150,21 +155,19 @@ class PointExchange:
                 self.supported = False
             else:
                 self.supported = result.get("api_version") == 1
-                self.climate_supported = "climate_setpoint" in result.get("capabilities", [])
+                self.capabilities = set(result.get("capabilities", []))
+                self.climate_supported = "climate_setpoint" in self.capabilities
         if not self.supported:
             return False
 
         entities, readings = self.snapshot()
-        result = await self.exchange({
-            "operation": "sync_v1", "entities": entities, "readings": readings, "poll": True,
-            "paused_readings": self.paused_readings, "paused_controls": self.paused_controls,
-            "acknowledgments": self.pending_acks(),
-        })
+        result = await self.exchange_catalog(entities, readings)
         if result.get("api_version") != 1 or not isinstance(result.get("commands"), list):
             raise ExchangeError("Husboken returned an invalid sync response")
         for reading in readings:
             self.sent_readings[reading["entity_id"]] = reading
-        self.climate_supported = "climate_setpoint" in result.get("capabilities", [])
+        self.capabilities = set(result.get("capabilities", []))
+        self.climate_supported = "climate_setpoint" in self.capabilities
         overview = result.get("point_statuses")
         self.point_statuses = overview if isinstance(overview, list) and all(
             isinstance(point, dict)
@@ -192,6 +195,35 @@ class PointExchange:
                 self.acknowledgments[command["id"]] = await self.execute(command)
             await self.flush_acks()
         return True
+
+    async def exchange_catalog(self, entities, readings):
+        lists = {
+            "entities": entities, "readings": readings,
+            "paused_readings": self.paused_readings, "paused_controls": self.paused_controls,
+        }
+        largest = max(map(len, lists.values()))
+        if largest <= 200:
+            return await self.exchange({
+                "operation": "sync_v1", **lists, "poll": True, "acknowledgments": self.pending_acks(),
+            })
+        if "catalog_batches" not in self.capabilities:
+            raise ExchangeError("Update the Husboken server before sharing more than 200 entities")
+        stride = 100
+        total = (largest + stride - 1) // stride
+        batch_id = uuid4().hex
+        for part in range(total):
+            final = part == total - 1
+            start = part * stride
+            result = await self.exchange({
+                "operation": "sync_v1",
+                **{name: values[start:start + stride] for name, values in lists.items()},
+                "batch": {"id": batch_id, "part": part, "total": total},
+                "poll": final,
+                "acknowledgments": self.pending_acks() if final else [],
+            })
+            if not final and result.get("status") != "partial":
+                raise ExchangeError("Husboken did not stage the catalog part")
+        return result
 
     def pending_acks(self):
         return [{"id": key, "state": state} for key, state in list(self.acknowledgments.items())[:200]]
@@ -241,7 +273,7 @@ class PointExchange:
                     data["value"] = value
                     await self.hass.services.async_call(state.domain, "set_value", data, blocking=True)
             elif operation == "set_switch" and kind == "switch" and isinstance(value, bool):
-                await self.hass.services.async_call("switch", "turn_on" if value else "turn_off", data, blocking=True)
+                await self.hass.services.async_call(state.domain, "turn_on" if value else "turn_off", data, blocking=True)
             elif operation == "run_automation" and state.domain == "automation" and state.state == STATE_ON:
                 return await self.run_entity("automation_triggered", "automation", "trigger",
                                              {**data, "skip_condition": False}, entity_id)

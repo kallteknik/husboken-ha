@@ -61,9 +61,7 @@ class SourceSteps:
         read_ids = selected.get(CONF_SHARED_READINGS, [])
         control_ids = selected.get(CONF_SHARED_CONTROLS, [])
         if user_input is not None:
-            if len(set(read_ids) | set(control_ids)) > 200:
-                errors["base"] = "too_many_entities"
-            elif not set(read_ids) <= readings.keys() or not set(control_ids) <= controls.keys():
+            if not set(read_ids) <= readings.keys() or not set(control_ids) <= controls.keys():
                 errors["base"] = "invalid_selection"
             else:
                 self._chosen_readings = {key: readings[key] for key in read_ids}
@@ -117,7 +115,7 @@ class SourceSteps:
 
 
 class HusbokenConfigFlow(SourceSteps, config_entries.ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
         errors = {}

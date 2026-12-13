@@ -179,6 +179,30 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
             self.last_error = " | ".join(reading_errors)
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Preserve the read permission that old numeric controls implied."""
+    if entry.version == 2:
+        return True
+    if entry.version != 1:
+        return False
+
+    current = {**entry.data, **entry.options}
+    shared_readings = set(current.get(CONF_SHARED_READINGS, ()))
+    active_readings = set(current.get(CONF_ACTIVE_READINGS, shared_readings))
+    controls = current.get(CONF_ACTIVE_CONTROLS, current.get(CONF_SHARED_CONTROLS, ()))
+    implicit = {
+        source for source in controls
+        if source.split(".", 1)[0] in ("number", "input_number", "climate") and source not in shared_readings
+    }
+    options = {
+        **entry.options,
+        CONF_SHARED_READINGS: sorted(shared_readings | implicit),
+        CONF_ACTIVE_READINGS: sorted(active_readings | implicit),
+    }
+    hass.config_entries.async_update_entry(entry, options=options, version=2)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = HusbokenCoordinator(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
