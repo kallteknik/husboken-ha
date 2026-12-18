@@ -17,7 +17,7 @@ from homeassistant.util import dt
 from .client import ExchangeError, HusbokenClient
 from .const import (
     CONF_ACTIVE_CONTROLS, CONF_ACTIVE_READINGS, CONF_AUTOMATION, CONF_EXTRA_SENSORS, CONF_SENSOR,
-    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DOMAIN,
+    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DEFAULT_URL, DOMAIN,
 )
 from .point_exchange import PointExchange
 
@@ -204,6 +204,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    old_url = "https://hb.kallteknik.se/ha-sensor.php"
+    updates = {
+        field: {**values, CONF_URL: DEFAULT_URL}
+        for field, values in (("data", entry.data), ("options", entry.options))
+        if values.get(CONF_URL) == old_url
+    }
+    if updates:
+        hass.config_entries.async_update_entry(entry, **updates)
     entry.runtime_data = HusbokenCoordinator(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

@@ -1,5 +1,5 @@
 DOMAIN = "husboken"
-DEFAULT_URL = "https://hb.kallteknik.se/ha-sensor.php"
+DEFAULT_URL = "https://minhusbok.app/ha-sensor.php"
 CONF_SENSOR = "sensor"
 CONF_EXTRA_SENSORS = "extra_sensors"
 CONF_AUTOMATION = "automation"
