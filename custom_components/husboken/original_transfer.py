@@ -1,5 +1,7 @@
 """Background transfer loop for camera originals."""
 import asyncio
+import errno
+from time import time
 from datetime import datetime, timezone
 from http.client import HTTPException
 
@@ -42,31 +44,79 @@ class OriginalTransfer:
             self.state = state
             self.notify()
 
-    async def failure(self, error):
+    async def failure(self, error, item=None):
         if isinstance(error, ExchangeError):
             message = str(error)
         elif isinstance(error, OSError):
             message = f"Network share I/O failed: {error.strerror or type(error).__name__}"
         else:
             message = "Original download was interrupted"
-        await self.record(last_error=message, last_error_at=self.now())
+        reason = getattr(error, "transfer_reason", None)
+        if reason is None:
+            if isinstance(error, OSError):
+                reason = "disk_full" if error.errno in {errno.ENOSPC, errno.EDQUOT} else "destination"
+            else:
+                reason = "network"
+        raw_id = item.get("id") if isinstance(item, dict) else getattr(error, "transfer_id", None)
+        item_id = raw_id if (
+            isinstance(raw_id, str)
+            and 1 <= len(raw_id.removeprefix("v")) <= 20
+            and raw_id.removeprefix("v").isascii()
+            and raw_id.removeprefix("v").isdecimal()
+            and not raw_id.removeprefix("v").startswith("0")
+        ) else None
+        report = {"reason": reason}
+        if item_id is not None:
+            report["id"] = item_id
+        key = f"{item_id}:{reason}"
+        cutoff = time() - 900
+        reported = {key: when for key, when in self.state.get("reported_failures", {}).items() if when >= cutoff}
+        pending = self.state.get("transfer_failures", {}).copy()
+        if key not in reported and key not in pending:
+            if len(pending) >= 32:
+                pending.pop(next(iter(pending)))
+            pending[key] = report
+        await self.record(last_error=message, last_error_at=self.now(),
+                          transfer_failures=pending, reported_failures=reported)
+
+    async def report_failures(self):
+        for key, report in list(self.state.get("transfer_failures", {}).items())[:4]:
+            if self.stopping.is_set():
+                return
+            try:
+                result = await self.client.exchange({"operation": "original_failure_v1", **report})
+                if result.get("status") != "recorded":
+                    return
+            except ExchangeError as error:
+                if error.status not in (404, 422):
+                    return
+            pending = self.state["transfer_failures"].copy()
+            pending.pop(key)
+            reported = {**self.state.get("reported_failures", {}), key: time()}
+            await self.record(transfer_failures=pending, reported_failures=reported)
 
     @staticmethod
     def now():
         return datetime.now(timezone.utc).isoformat()
 
     async def acknowledge(self, item):
-        await self.hass.async_add_executor_job(verify_original, self.path, item)
+        try:
+            await self.hass.async_add_executor_job(verify_original, self.path, item)
+        except (ExchangeError, OSError) as error:
+            error.transfer_id = item["id"]
+            raise
         try:
             result = await self.client.exchange({
                 "operation": "original_ack_v1", "id": item["id"], "sha256": item["sha256"],
             })
+            if result.get("status") != "acknowledged" or result.get("id") != item["id"]:
+                raise ExchangeError("Husboken did not confirm the original transfer")
         except ExchangeError as error:
+            error.transfer_id = item["id"]
+            error.transfer_reason = {404: "source_unavailable", 409: "integrity"}.get(error.status, "acknowledgment")
             if error.status in (404, 409):
                 await self.record(pending=None)
             raise
-        if result.get("status") != "acknowledged" or result.get("id") != item["id"]:
-            raise ExchangeError("Husboken did not confirm the original transfer")
         await self.record(pending=None, last_success=self.now(), last_filename=item["name"])
 
     async def save(self, item):
@@ -79,8 +129,9 @@ class OriginalTransfer:
             item = manifest(self.state["pending"])
             try:
                 await self.save(item)
-            except ExchangeError as error:
-                if error.status in (404, 409):
+            except (ExchangeError, OSError, HTTPException) as error:
+                error.transfer_id = item["id"]
+                if isinstance(error, ExchangeError) and error.status in (404, 409):
                     await self.record(pending=None)
                 raise
             await self.acknowledge(item)
@@ -107,7 +158,7 @@ class OriginalTransfer:
                     item = manifest(raw)
                     await self.save(item)
                 except (ExchangeError, OSError, HTTPException) as error:
-                    await self.failure(error)
+                    await self.failure(error, raw)
                     continue
                 await self.record(pending=item)
                 await self.acknowledge(item)
@@ -126,6 +177,7 @@ class OriginalTransfer:
                 await self.poll()
             except (ExchangeError, OSError, HTTPException) as error:
                 await self.failure(error)
+            await self.report_failures()
             try:
                 await asyncio.wait_for(self.stopping.wait(), timeout=30)
             except TimeoutError:

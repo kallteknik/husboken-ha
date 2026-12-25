@@ -24,6 +24,8 @@ För manuell installation kopierar du mappen `custom_components/husboken` från 
 
 Integrationen kontrollerar från Home Assistants egen körmiljö att sökvägen finns på en skrivbar SMB- eller NFS-delning. Vid frånkoppling, full disk eller avbruten hämtning försöker HA igen automatiskt. Har samma fil redan sparats verifieras storlek och SHA-256 före kvittensen. Vid en namnkonflikt bevaras filen som redan ligger på disken. Överföringen körs i bakgrunden medan mätvärden och styrning synkas som vanligt.
 
+Från v0.2.11 skickar integrationen överföringsfel till gruppen **Filöverföring** i Husbokens systemlogg. Om nätverket är nere skickas sparade felrapporter när kontakten återkommer.
+
 På Husbokens tjänstesida i HA visas **Senaste lyckade överföring** med tid och filnamn och **Senaste överföringsfel** med felmeddelande och tid. Vid namnkonflikt kan du flytta eller byta namn på filen som redan ligger på disken om det väntande originalet ska sparas där.
 
 ## Koppla och använd i Husboken

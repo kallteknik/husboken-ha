@@ -18,6 +18,14 @@ MAX_VIDEO_BYTES = 24 * 1024 * 1024
 NETWORK_FILESYSTEMS = {"cifs", "smb3", "nfs", "nfs4"}
 
 
+class OriginalFileError(ExchangeError):
+    """Known transfer failure safe to report to Husboken."""
+
+    def __init__(self, message, reason, status=None):
+        super().__init__(message, status)
+        self.transfer_reason = reason
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -34,7 +42,7 @@ def manifest(item):
         or not 1 <= item["bytes"] <= (MAX_VIDEO_BYTES if is_video else MAX_IMAGE_BYTES)
         or not re.fullmatch(r"[a-f0-9]{64}", str(item.get("sha256", "")))
     ):
-        raise ExchangeError("Invalid or unavailable original in Husboken")
+        raise OriginalFileError("Invalid or unavailable original in Husboken", "source_unavailable")
     return item
 
 
@@ -53,7 +61,7 @@ def require_network(fd):
                     return current
     except (OSError, StopIteration, ValueError):
         pass
-    raise ExchangeError("Destination is not on an available network share")
+    raise OriginalFileError("Destination is not on an available network share", "destination")
 
 
 def identity(fd):
@@ -68,7 +76,7 @@ def destination(path):
     try:
         require_network(fd)
         if os.fstatvfs(fd).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=fd):
-            raise ExchangeError("The destination folder is not writable")
+            raise OriginalFileError("The destination folder is not writable", "destination")
         yield fd
     finally:
         os.close(fd)
@@ -77,7 +85,7 @@ def destination(path):
 def confirm_mount(path, fd):
     with destination(path) as current:
         if identity(fd) != identity(current):
-            raise ExchangeError("The destination network share changed")
+            raise OriginalFileError("The destination network share changed", "destination")
 
 
 def matching_file(fd, item):
@@ -87,13 +95,13 @@ def matching_file(fd, item):
         return False
     except OSError as error:
         if error.errno == errno.ELOOP:
-            raise ExchangeError(f"Filename conflict: {item['name']}") from None
+            raise OriginalFileError(f"Filename conflict: {item['name']}", "conflict") from None
         raise
     with os.fdopen(file, "rb") as stream:
         info = os.fstat(stream.fileno())
         if (not stat.S_ISREG(info.st_mode) or info.st_size != item["bytes"]
                 or hashlib.file_digest(stream, "sha256").hexdigest() != item["sha256"]):
-            raise ExchangeError(f"Filename conflict: {item['name']}")
+            raise OriginalFileError(f"Filename conflict: {item['name']}", "conflict")
     return True
 
 
@@ -121,19 +129,20 @@ def download(url, token, item, output):
     try:
         with build_opener(NoRedirect()).open(request, timeout=15) as response:
             if response.status != 200 or response.headers.get_content_type() != "application/octet-stream":
-                raise ExchangeError("Unexpected original download response")
+                raise OriginalFileError("Unexpected original download response", "network")
             while chunk := response.read(64 * 1024):
                 received += len(chunk)
                 if received > item["bytes"]:
-                    raise ExchangeError("Original size differs from Husboken")
+                    raise OriginalFileError("Original size differs from Husboken", "integrity")
                 digest.update(chunk)
                 output.write(chunk)
     except HTTPError as error:
-        raise ExchangeError(f"Original download failed: HTTP {error.code}", error.code) from None
+        reason = {404: "source_unavailable", 409: "integrity"}.get(error.code, "network")
+        raise OriginalFileError(f"Original download failed: HTTP {error.code}", reason, error.code) from None
     except (URLError, TimeoutError):
-        raise ExchangeError("Original download failed") from None
+        raise OriginalFileError("Original download failed", "network") from None
     if received != item["bytes"] or digest.hexdigest() != item["sha256"]:
-        raise ExchangeError("Original size or SHA-256 differs from Husboken")
+        raise OriginalFileError("Original size or SHA-256 differs from Husboken", "integrity")
 
 
 def save_original(path, entry_id, url, token, item):
@@ -160,7 +169,7 @@ def save_original(path, entry_id, url, token, item):
                 publish_noreplace(folder, temporary, item["name"])
             except FileExistsError:
                 if not matching_file(folder, item):
-                    raise ExchangeError(f"Filename conflict: {item['name']}") from None
+                    raise OriginalFileError(f"Filename conflict: {item['name']}", "conflict") from None
         finally:
             clear_temporary()
 
@@ -168,7 +177,7 @@ def save_original(path, entry_id, url, token, item):
 def verify_original(path, item):
     with destination(path) as folder:
         if not matching_file(folder, item):
-            raise ExchangeError(f"Original is missing on the network share: {item['name']}")
+            raise OriginalFileError(f"Original is missing on the network share: {item['name']}", "destination")
         confirm_mount(path, folder)
 
 
