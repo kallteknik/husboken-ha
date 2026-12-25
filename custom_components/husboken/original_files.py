@@ -15,6 +15,7 @@ from .client import ExchangeError
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_VIDEO_BYTES = 24 * 1024 * 1024
+MAX_TRANSFER_FILE_BYTES = 24 * 1024 * 1024
 NETWORK_FILESYSTEMS = {"cifs", "smb3", "nfs", "nfs4"}
 
 
@@ -31,20 +32,42 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def valid_transfer_filename(name):
+    if (not isinstance(name, str) or not name or name.startswith((".", " "))
+            or name.endswith((".", " "))
+            or re.search(r'[\\/<>:"|?*\x00-\x1f\x7f-\x9f]', name)
+            or re.match(r"(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\.|$)", name, re.IGNORECASE)):
+        return False
+    try:
+        return len(name.encode("utf-8")) <= 240
+    except UnicodeEncodeError:
+        return False
+
+
 def manifest(item):
-    is_video = isinstance(item, dict) and str(item.get("id", "")).startswith("v")
+    if not isinstance(item, dict):
+        raise OriginalFileError("Invalid or unavailable original in Husboken", "source_unavailable")
+    item_id = str(item.get("id", ""))
+    name = item.get("name")
+    is_video = item_id.startswith("v")
+    is_file = item_id.startswith("f")
     extensions = r"(?:mp4|mov|webm)" if is_video else r"(?:jpg|png|gif|webp|avif)"
+    if is_file:
+        valid_name = valid_transfer_filename(name)
+        minimum, maximum = 0, MAX_TRANSFER_FILE_BYTES
+    else:
+        valid_name = isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_]{1,75}\." + extensions, name)
+        minimum, maximum = 1, MAX_VIDEO_BYTES if is_video else MAX_IMAGE_BYTES
+
     if (
-        not isinstance(item, dict)
-        or not re.fullmatch(r"v?[1-9][0-9]{0,19}", str(item.get("id", "")))
-        or not re.fullmatch(r"[A-Za-z0-9_]{1,75}\." + extensions, str(item.get("name", "")))
+        not re.fullmatch(r"[vf]?[1-9][0-9]{0,19}", item_id)
+        or not valid_name
         or type(item.get("bytes")) is not int
-        or not 1 <= item["bytes"] <= (MAX_VIDEO_BYTES if is_video else MAX_IMAGE_BYTES)
+        or not minimum <= item["bytes"] <= maximum
         or not re.fullmatch(r"[a-f0-9]{64}", str(item.get("sha256", "")))
     ):
         raise OriginalFileError("Invalid or unavailable original in Husboken", "source_unavailable")
     return item
-
 
 def mount_id(fd):
     with open(f"/proc/self/fdinfo/{fd}", encoding="ascii") as info:

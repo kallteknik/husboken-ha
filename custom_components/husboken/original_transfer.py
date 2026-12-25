@@ -1,6 +1,7 @@
 """Background transfer loop for camera originals."""
 import asyncio
 import errno
+import re
 from time import time
 from datetime import datetime, timezone
 from http.client import HTTPException
@@ -58,13 +59,7 @@ class OriginalTransfer:
             else:
                 reason = "network"
         raw_id = item.get("id") if isinstance(item, dict) else getattr(error, "transfer_id", None)
-        item_id = raw_id if (
-            isinstance(raw_id, str)
-            and 1 <= len(raw_id.removeprefix("v")) <= 20
-            and raw_id.removeprefix("v").isascii()
-            and raw_id.removeprefix("v").isdecimal()
-            and not raw_id.removeprefix("v").startswith("0")
-        ) else None
+        item_id = raw_id if isinstance(raw_id, str) and re.fullmatch(r"[vf]?[1-9][0-9]{0,19}", raw_id) else None
         report = {"reason": reason}
         if item_id is not None:
             report["id"] = item_id
@@ -136,7 +131,7 @@ class OriginalTransfer:
                 raise
             await self.acknowledge(item)
 
-        for kind in ("originals_list_v1", "original_videos_list_v1"):
+        for kind in ("originals_list_v1", "original_videos_list_v1", "transfer_files_list_v1"):
             await self.poll_queue(kind)
 
     async def poll_queue(self, operation):
@@ -145,8 +140,8 @@ class OriginalTransfer:
             try:
                 result = await self.client.exchange({"operation": operation, "after": cursor})
             except ExchangeError as error:
-                if operation == "original_videos_list_v1" and error.status == 422:
-                    return  # The configured server predates camera video support.
+                if operation != "originals_list_v1" and error.status == 422:
+                    return  # The configured server predates this queue.
                 raise
             originals = result.get("originals")
             if result.get("status") != "ok" or not isinstance(originals, list) or len(originals) > 20:
