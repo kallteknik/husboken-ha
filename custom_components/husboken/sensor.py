@@ -1,3 +1,4 @@
+from datetime import datetime
 from urllib.parse import urlencode
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -24,7 +25,12 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
             and registered.unique_id.removeprefix(prefix) not in sources
         ):
             registry.async_remove(registered.entity_id)
+    transfer_sensors = (
+        [LastTransfer(entry, "last_original_transfer"), TransferError(entry, "last_original_error")]
+        if entry.runtime_data.original_transfer is not None else []
+    )
     async_add_entities([
+        *transfer_sensors,
         LastContact(entry, "last_contact"), LastError(entry, "last_error"),
         PointOverview(entry, "point_overview"),
         *(SentReading(entry, source) for source in sources),
@@ -43,6 +49,29 @@ class LastError(HusbokenEntity, SensorEntity):
     @property
     def native_value(self):
         return self.coordinator.last_error
+
+
+class LastTransfer(HusbokenEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self):
+        value = self.coordinator.original_transfer.state.get("last_success")
+        return datetime.fromisoformat(value) if value else None
+
+    @property
+    def extra_state_attributes(self):
+        return {"filename": self.coordinator.original_transfer.state.get("last_filename")}
+
+
+class TransferError(HusbokenEntity, SensorEntity):
+    @property
+    def native_value(self):
+        return self.coordinator.original_transfer.state.get("last_error")
+
+    @property
+    def extra_state_attributes(self):
+        return {"time": self.coordinator.original_transfer.state.get("last_error_at")}
 
 
 class PointOverview(HusbokenEntity, SensorEntity):

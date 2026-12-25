@@ -17,8 +17,10 @@ from homeassistant.util import dt
 from .client import ExchangeError, HusbokenClient
 from .const import (
     CONF_ACTIVE_CONTROLS, CONF_ACTIVE_READINGS, CONF_AUTOMATION, CONF_EXTRA_SENSORS, CONF_SENSOR,
-    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DEFAULT_URL, DOMAIN,
+    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, CONF_TRANSFER_ORIGINALS, CONF_TRANSFER_PATH,
+    DEFAULT_TRANSFER_PATH, DEFAULT_URL, DOMAIN,
 )
+from .original_transfer import OriginalTransfer
 from .point_exchange import PointExchange
 
 PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.BINARY_SENSOR]
@@ -50,6 +52,13 @@ class HusbokenCoordinator(DataUpdateCoordinator[None]):
             hass, read_ids, control_ids, self._exchange,
             paused_readings=set(options.get(CONF_SHARED_READINGS, ())) - set(read_ids),
             paused_controls=set(options.get(CONF_SHARED_CONTROLS, ())) - set(control_ids),
+        )
+        self.original_transfer = (
+            OriginalTransfer(
+                hass, entry, self.client, options[CONF_URL], options[CONF_API_TOKEN],
+                options.get(CONF_TRANSFER_PATH, DEFAULT_TRANSFER_PATH), self.async_update_listeners,
+            )
+            if options.get(CONF_TRANSFER_ORIGINALS) else None
         )
         self.last_contact = None
         self.last_error = None
@@ -214,8 +223,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, **updates)
     entry.runtime_data = HusbokenCoordinator(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    transfer = entry.runtime_data.original_transfer
+    if transfer is not None:
+        await transfer.start()
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    transfer = entry.runtime_data.original_transfer
+    if unloaded and transfer is not None:
+        await transfer.stop()
+    return unloaded

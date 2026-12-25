@@ -18,6 +18,14 @@ För manuell installation kopierar du mappen `custom_components/husboken` från 
 3. På nästa sida kan du bocka av en vald entitet för att pausa läsning eller styrning. Valet finns kvar och kan aktiveras igen.
 4. Spara, öppna Husbokens tjänst i HA och välj **Sync now**. Kontrollera **Connection** och **Last contact**.
 
+## Överför kameraoriginal till en nätverksdisk
+
+Öppna **Settings → Devices & services → Husboken → Configure**. Aktivera **Överför originalbilder** och ange sökvägen där HA har monterat nätverksdelningen. För Asus-disken är den föreslagna sökvägen `/share/HusbokenHa`. Bilderna hamnar i `/share/HusbokenHa/HusbokenOrginal`.
+
+Integrationen kontrollerar från Home Assistants egen körmiljö att sökvägen finns på en skrivbar SMB- eller NFS-delning. Vid frånkoppling, full disk eller avbruten hämtning försöker HA igen automatiskt. Har samma fil redan sparats verifieras storlek och SHA-256 före kvittensen. Vid en namnkonflikt bevaras filen som redan ligger på disken. Överföringen körs i bakgrunden medan mätvärden och styrning synkas som vanligt.
+
+På Husbokens tjänstesida i HA visas **Senaste lyckade överföring** med tid och filnamn och **Senaste överföringsfel** med felmeddelande och tid. Vid namnkonflikt kan du flytta eller byta namn på filen som redan ligger på disken om det väntande originalet ska sparas där.
+
 ## Koppla och använd i Husboken
 
 Under **Home Assistant → Kopplingspunkter** väljer du källa och eventuellt visningsnamn. De fem fasta punkterna har full historik. Under **Lägg till kopplingspunkt** skapar du valfria punkter för mätvärden, Av/På-status, justerbara värden, justerbart Av/På eller körning av automationer och skript.

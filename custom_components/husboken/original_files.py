@@ -1,0 +1,189 @@
+"""Write verified originals only through a pinned network mount."""
+import ctypes
+import errno
+import hashlib
+import json
+import os
+import re
+import stat
+from contextlib import contextmanager
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from .client import ExchangeError
+
+MAX_BYTES = 8 * 1024 * 1024
+NETWORK_FILESYSTEMS = {"cifs", "smb3", "nfs", "nfs4"}
+FOLDER = "HusbokenOrginal"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def manifest(item):
+    if (
+        not isinstance(item, dict)
+        or not re.fullmatch(r"[1-9][0-9]{0,19}", str(item.get("id", "")))
+        or not re.fullmatch(r"[A-Za-z0-9_]{1,75}\.(?:jpg|png|gif|webp|avif)", str(item.get("name", "")))
+        or type(item.get("bytes")) is not int
+        or not 1 <= item["bytes"] <= MAX_BYTES
+        or not re.fullmatch(r"[a-f0-9]{64}", str(item.get("sha256", "")))
+    ):
+        raise ExchangeError("Invalid or unavailable original in Husboken")
+    return item
+
+
+def mount_id(fd):
+    with open(f"/proc/self/fdinfo/{fd}", encoding="ascii") as info:
+        return next(line.split()[1] for line in info if line.startswith("mnt_id:"))
+
+
+def require_network(fd):
+    try:
+        current = mount_id(fd)
+        with open("/proc/self/mountinfo", encoding="utf-8") as mounts:
+            for line in mounts:
+                entry, details = line.split(" - ", 1)
+                if entry.split()[0] == current and details.split()[0] in NETWORK_FILESYSTEMS:
+                    return current
+    except (OSError, StopIteration, ValueError):
+        pass
+    raise ExchangeError("Destination is not on an available network share")
+
+
+def identity(fd):
+    entry = os.fstat(fd)
+    return (require_network(fd), entry.st_dev, entry.st_ino)
+
+
+@contextmanager
+def destination(path, create):
+    # Directory descriptors keep all writes on the mounted filesystem, even if it is detached.
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    base = os.open(path, flags)
+    try:
+        mounted = require_network(base)
+        if os.fstatvfs(base).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=base):
+            raise ExchangeError("The network share is not writable")
+        if create:
+            try:
+                os.mkdir(FOLDER, dir_fd=base)
+            except FileExistsError:
+                pass
+        folder = os.open(FOLDER, flags, dir_fd=base)
+        try:
+            if require_network(folder) != mounted:
+                raise ExchangeError("Destination folder is on a different mount")
+            if os.fstatvfs(folder).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=folder):
+                raise ExchangeError("The destination folder is not writable")
+            yield folder
+        finally:
+            os.close(folder)
+    finally:
+        os.close(base)
+
+
+def confirm_mount(path, fd):
+    with destination(path, False) as current:
+        if identity(fd) != identity(current):
+            raise ExchangeError("The destination network share changed")
+
+
+def matching_file(fd, item):
+    try:
+        file = os.open(item["name"], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+    except FileNotFoundError:
+        return False
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise ExchangeError(f"Filename conflict: {item['name']}") from None
+        raise
+    with os.fdopen(file, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_size != item["bytes"]
+                or hashlib.file_digest(stream, "sha256").hexdigest() != item["sha256"]):
+            raise ExchangeError(f"Filename conflict: {item['name']}")
+    return True
+
+
+def publish_noreplace(fd, temporary, name):
+    """Atomically publish a complete file and preserve any competing file."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    rename = getattr(libc, "renameat2", None)
+    if rename is not None:
+        rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+        if rename(fd, os.fsencode(temporary), fd, os.fsencode(name), 1) == 0:
+            return
+        failure = ctypes.get_errno()
+        if failure not in {errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP}:
+            raise OSError(failure, os.strerror(failure))
+    # Some mounts support hard links but lack RENAME_NOREPLACE.
+    os.link(temporary, name, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+
+
+def download(url, token, item, output):
+    request = Request(url, data=json.dumps({
+        "operation": "original_download_v1", "id": item["id"], "sha256": item["sha256"],
+    }).encode(), headers={"X-Husboken-Token": f"Bearer {token}", "Content-Type": "application/json"})
+    digest = hashlib.sha256()
+    received = 0
+    try:
+        with build_opener(NoRedirect()).open(request, timeout=15) as response:
+            if response.status != 200 or response.headers.get_content_type() != "application/octet-stream":
+                raise ExchangeError("Unexpected original download response")
+            while chunk := response.read(64 * 1024):
+                received += len(chunk)
+                if received > item["bytes"]:
+                    raise ExchangeError("Original size differs from Husboken")
+                digest.update(chunk)
+                output.write(chunk)
+    except HTTPError as error:
+        raise ExchangeError(f"Original download failed: HTTP {error.code}", error.code) from None
+    except (URLError, TimeoutError):
+        raise ExchangeError("Original download failed") from None
+    if received != item["bytes"] or digest.hexdigest() != item["sha256"]:
+        raise ExchangeError("Original size or SHA-256 differs from Husboken")
+
+
+def save_original(path, entry_id, url, token, item):
+    temporary = f".husboken-{hashlib.sha256(entry_id.encode()).hexdigest()[:16]}-{item['id']}.part"
+    with destination(path, True) as folder:
+        def clear_temporary():
+            try:
+                os.unlink(temporary, dir_fd=folder)
+            except FileNotFoundError:
+                pass
+
+        clear_temporary()
+        if matching_file(folder, item):
+            confirm_mount(path, folder)
+            return
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                download(url, token, item, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            confirm_mount(path, folder)
+            try:
+                publish_noreplace(folder, temporary, item["name"])
+            except FileExistsError:
+                if not matching_file(folder, item):
+                    raise ExchangeError(f"Filename conflict: {item['name']}") from None
+        finally:
+            clear_temporary()
+
+
+def verify_original(path, item):
+    with destination(path, False) as folder:
+        if not matching_file(folder, item):
+            raise ExchangeError(f"Original is missing on the network share: {item['name']}")
+        confirm_mount(path, folder)
+
+
+def valid_destination(path):
+    parsed = Path(path)
+    return parsed.is_absolute() and ".." not in parsed.parts and parsed != Path("/")

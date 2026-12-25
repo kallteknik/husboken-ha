@@ -47,12 +47,12 @@
         "description": "Välj vilka enheter som ska skicka data till Husboken vid varje synkronisering."
       },
       "init": {
-        "title": "Dela data med Husboken",
+        "title": "Originalbilder",
+        "description": "Välj sökvägen till den monterade nätverksdelningen. Bilderna sparas i undermappen HusbokenOrginal.",
         "data": {
-          "shared_readings": "Ladda upp enhetsdata",
-          "shared_controls": "Tillåt styrning av enheter"
-        },
-        "description": "Välj vilka enheter som ska skicka data till Husboken vid varje synkronisering."
+          "transfer_originals": "Överför originalbilder",
+          "transfer_path": "Destinationssökväg"
+        }
       },
       "active": {
         "title": "Aktiv delning",
@@ -65,7 +65,8 @@
     },
     "error": {
       "invalid_selection": "Välj ett tillgängligt alternativ.",
-      "too_many_entities": "Välj högst 200 entiteter."
+      "too_many_entities": "Välj högst 200 entiteter.",
+      "invalid_transfer_path": "Ange en absolut sökväg till nätverksdelningen."
     }
   },
   "entity": {
@@ -83,6 +84,12 @@
       },
       "point_overview": {
         "name": "Kopplingsöversikt"
+      },
+      "last_original_transfer": {
+        "name": "Senaste lyckade överföring"
+      },
+      "last_original_error": {
+        "name": "Senaste överföringsfel"
       }
     },
     "binary_sensor": {

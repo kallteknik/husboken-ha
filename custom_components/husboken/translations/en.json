@@ -47,12 +47,12 @@
         "description": "Select devices to upload on each cycle to Husboken"
       },
       "init": {
-        "title": "Share data with Husboken",
+        "title": "Original images",
+        "description": "Choose the mounted network share. Images are saved in the HusbokenOrginal subfolder.",
         "data": {
-          "shared_readings": "Upload devices",
-          "shared_controls": "Allow control of devices"
-        },
-        "description": "Select devices to upload on each cycle to Husboken"
+          "transfer_originals": "Transfer original images",
+          "transfer_path": "Destination path"
+        }
       },
       "active": {
         "title": "Active sharing",
@@ -65,7 +65,8 @@
     },
     "error": {
       "invalid_selection": "Choose an available item.",
-      "too_many_entities": "Select up to 200 entities."
+      "too_many_entities": "Select up to 200 entities.",
+      "invalid_transfer_path": "Enter an absolute path to the network share."
     }
   },
   "entity": {
@@ -83,6 +84,12 @@
       },
       "point_overview": {
         "name": "Connection point overview"
+      },
+      "last_original_transfer": {
+        "name": "Last successful original transfer"
+      },
+      "last_original_error": {
+        "name": "Last original transfer error"
       }
     },
     "binary_sensor": {

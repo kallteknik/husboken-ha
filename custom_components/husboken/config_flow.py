@@ -15,8 +15,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .client import ExchangeError, HusbokenClient, valid_url
 from .const import (
     CONF_ACTIVE_CONTROLS, CONF_ACTIVE_READINGS, CONF_EXTRA_SENSORS, CONF_SENSOR,
-    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, DEFAULT_URL, DOMAIN,
+    CONF_SHARED_CONTROLS, CONF_SHARED_READINGS, CONF_TRANSFER_ORIGINALS, CONF_TRANSFER_PATH,
+    DEFAULT_TRANSFER_PATH, DEFAULT_URL, DOMAIN,
 )
+from .original_files import valid_destination
 from .point_exchange import entity_options
 
 
@@ -165,7 +167,26 @@ class HusbokenConfigFlow(SourceSteps, config_entries.ConfigFlow, domain=DOMAIN):
 class HusbokenOptionsFlow(SourceSteps, config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
         self._saved_sources = {**self.config_entry.data, **self.config_entry.options}
-        return await self.async_step_entities(user_input)
+        saved = self._saved_sources
+        errors = {}
+        enabled = saved.get(CONF_TRANSFER_ORIGINALS, False)
+        path = saved.get(CONF_TRANSFER_PATH) or DEFAULT_TRANSFER_PATH
+        if user_input is not None:
+            enabled = user_input[CONF_TRANSFER_ORIGINALS]
+            path = user_input[CONF_TRANSFER_PATH].strip() or DEFAULT_TRANSFER_PATH
+            if enabled and not valid_destination(path):
+                errors[CONF_TRANSFER_PATH] = "invalid_transfer_path"
+            else:
+                self._transfer = {CONF_TRANSFER_ORIGINALS: enabled, CONF_TRANSFER_PATH: path}
+                return await self.async_step_entities()
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({
+                vol.Required(CONF_TRANSFER_ORIGINALS, default=enabled): selector.BooleanSelector(),
+                vol.Required(CONF_TRANSFER_PATH, default=path): selector.TextSelector(),
+            }),
+            errors=errors,
+        )
 
     def finish_sources(self, sources: dict):
-        return self.async_create_entry(title="", data={**self.config_entry.options, **sources})
+        return self.async_create_entry(title="", data={**self.config_entry.options, **self._transfer, **sources})
