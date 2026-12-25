@@ -48,7 +48,7 @@
       },
       "init": {
         "title": "Originalbilder",
-        "description": "Välj sökvägen till den monterade nätverksdelningen. Bilderna sparas i undermappen HusbokenOrginal.",
+        "description": "Välj sökvägen till nätverksdelningen. Bilderna sparas direkt i den mappen.",
         "data": {
           "transfer_originals": "Överför originalbilder",
           "transfer_path": "Destinationssökväg"

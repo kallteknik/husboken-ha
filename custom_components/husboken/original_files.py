@@ -15,7 +15,6 @@ from .client import ExchangeError
 
 MAX_BYTES = 8 * 1024 * 1024
 NETWORK_FILESYSTEMS = {"cifs", "smb3", "nfs", "nfs4"}
-FOLDER = "HusbokenOrginal"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -60,34 +59,20 @@ def identity(fd):
 
 
 @contextmanager
-def destination(path, create):
-    # Directory descriptors keep all writes on the mounted filesystem, even if it is detached.
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    base = os.open(path, flags)
+def destination(path):
+    # A directory descriptor keeps all writes on the mounted filesystem if it is detached.
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        mounted = require_network(base)
-        if os.fstatvfs(base).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=base):
-            raise ExchangeError("The network share is not writable")
-        if create:
-            try:
-                os.mkdir(FOLDER, dir_fd=base)
-            except FileExistsError:
-                pass
-        folder = os.open(FOLDER, flags, dir_fd=base)
-        try:
-            if require_network(folder) != mounted:
-                raise ExchangeError("Destination folder is on a different mount")
-            if os.fstatvfs(folder).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=folder):
-                raise ExchangeError("The destination folder is not writable")
-            yield folder
-        finally:
-            os.close(folder)
+        require_network(fd)
+        if os.fstatvfs(fd).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=fd):
+            raise ExchangeError("The destination folder is not writable")
+        yield fd
     finally:
-        os.close(base)
+        os.close(fd)
 
 
 def confirm_mount(path, fd):
-    with destination(path, False) as current:
+    with destination(path) as current:
         if identity(fd) != identity(current):
             raise ExchangeError("The destination network share changed")
 
@@ -150,7 +135,7 @@ def download(url, token, item, output):
 
 def save_original(path, entry_id, url, token, item):
     temporary = f".husboken-{hashlib.sha256(entry_id.encode()).hexdigest()[:16]}-{item['id']}.part"
-    with destination(path, True) as folder:
+    with destination(path) as folder:
         def clear_temporary():
             try:
                 os.unlink(temporary, dir_fd=folder)
@@ -178,7 +163,7 @@ def save_original(path, entry_id, url, token, item):
 
 
 def verify_original(path, item):
-    with destination(path, False) as folder:
+    with destination(path) as folder:
         if not matching_file(folder, item):
             raise ExchangeError(f"Original is missing on the network share: {item['name']}")
         confirm_mount(path, folder)
