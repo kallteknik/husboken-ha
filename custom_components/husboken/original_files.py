@@ -93,11 +93,18 @@ def identity(fd):
 
 
 @contextmanager
-def destination(path):
-    # A directory descriptor keeps all writes on the mounted filesystem if it is detached.
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+def destination(path, *, parent=None, create=False):
+    # Pin the directory so a detached mount cannot redirect writes to local storage.
+    if create:
+        try:
+            os.mkdir(path, dir_fd=parent)
+        except FileExistsError:
+            pass
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
     try:
-        require_network(fd)
+        mounted = require_network(fd)
+        if parent is not None and mounted != require_network(parent):
+            raise OriginalFileError("The destination folder is on a different mount", "destination")
         if os.fstatvfs(fd).f_flag & os.ST_RDONLY or not os.access(".", os.W_OK, dir_fd=fd):
             raise OriginalFileError("The destination folder is not writable", "destination")
         yield fd
@@ -105,8 +112,19 @@ def destination(path):
         os.close(fd)
 
 
-def confirm_mount(path, fd):
-    with destination(path) as current:
+def transfer_subfolder(item):
+    return "download_devices" if item["id"].startswith("f") else "download_husboken"
+
+
+@contextmanager
+def transfer_destination(path, subfolder, *, create=False):
+    with destination(path) as root:
+        with destination(subfolder, parent=root, create=create) as folder:
+            yield folder
+
+
+def confirm_mount(path, subfolder, fd):
+    with transfer_destination(path, subfolder) as current:
         if identity(fd) != identity(current):
             raise OriginalFileError("The destination network share changed", "destination")
 
@@ -170,7 +188,8 @@ def download(url, token, item, output):
 
 def save_original(path, entry_id, url, token, item):
     temporary = f".husboken-{hashlib.sha256(entry_id.encode()).hexdigest()[:16]}-{item['id']}.part"
-    with destination(path) as folder:
+    subfolder = transfer_subfolder(item)
+    with transfer_destination(path, subfolder, create=True) as folder:
         def clear_temporary():
             try:
                 os.unlink(temporary, dir_fd=folder)
@@ -179,7 +198,7 @@ def save_original(path, entry_id, url, token, item):
 
         clear_temporary()
         if matching_file(folder, item):
-            confirm_mount(path, folder)
+            confirm_mount(path, subfolder, folder)
             return
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=folder)
         try:
@@ -187,7 +206,7 @@ def save_original(path, entry_id, url, token, item):
                 download(url, token, item, stream)
                 stream.flush()
                 os.fsync(stream.fileno())
-            confirm_mount(path, folder)
+            confirm_mount(path, subfolder, folder)
             try:
                 publish_noreplace(folder, temporary, item["name"])
             except FileExistsError:
@@ -198,10 +217,11 @@ def save_original(path, entry_id, url, token, item):
 
 
 def verify_original(path, item):
-    with destination(path) as folder:
+    subfolder = transfer_subfolder(item)
+    with transfer_destination(path, subfolder) as folder:
         if not matching_file(folder, item):
             raise OriginalFileError(f"Original is missing on the network share: {item['name']}", "destination")
-        confirm_mount(path, folder)
+        confirm_mount(path, subfolder, folder)
 
 
 def valid_destination(path):

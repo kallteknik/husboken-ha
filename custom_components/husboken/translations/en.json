@@ -48,7 +48,7 @@
       },
       "init": {
         "title": "Camera originals",
-        "description": "Choose the mounted network share. Images are saved directly in this folder.",
+        "description": "Choose the mounted network share. Camera originals go to download_husboken and files uploaded in Storage go to download_devices.",
         "data": {
           "transfer_originals": "Transfer original images and videos",
           "transfer_path": "Destination path"

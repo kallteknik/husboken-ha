@@ -18,11 +18,16 @@ För manuell installation kopierar du mappen `custom_components/husboken` från 
 3. På nästa sida kan du bocka av en vald entitet för att pausa läsning eller styrning. Valet finns kvar och kan aktiveras igen.
 4. Spara, öppna Husbokens tjänst i HA och välj **Sync now**. Kontrollera **Connection** och **Last contact**.
 
-## Överför kameraoriginal till en nätverksdisk
+## Överför filer till en nätverksdisk
 
-Öppna **Settings → Devices & services → Husboken → Configure**. Aktivera **Överför originalbilder och originalfilmer** och ange sökvägen där HA har monterat nätverksdelningen. För Asus-disken är den föreslagna sökvägen `/share/HusbokenHa`. Bilderna sparas direkt i `/share/HusbokenHa`, som på Asus-disken motsvarar delningen `HusbokenOrginal`. Bilder som redan sparats i en undermapp ligger kvar där. Från v0.2.10 överförs även originalen till kamerafilmer som sparats på objekt i Husboken.
+Öppna **Settings → Devices & services → Husboken → Configure**. Aktivera **Överför originalbilder och originalfilmer** och ange sökvägen där HA har monterat nätverksdelningen. För Asus-disken är det förslaget `/share/HusbokenHa`, som motsvarar delningen `HusbokenOrginal`.
 
-Från v0.2.12 hämtas även filer som en Husboksägare laddar upp via **Ladda upp filer** på sidan **Lagring**. De kan hämtas vid nästa överföringssynk och sparas i samma nätverksdelning. Kameraoriginal på objekt har kvar sin väntetid på 12 timmar. Överföringsstatus visas tillsammans med statusen för kameraoriginal.
+Från v0.2.13 skapar integrationen två mappar i delningen vid behov.
+
+- `download_husboken` tar emot Husbokens kameraoriginal från objekt. De väntar normalt i 12 timmar.
+- `download_devices` tar emot filer som en Husboksägare lägger till via **Ladda upp filer** i **Lagring**. De kan hämtas vid nästa överföringssynk.
+
+Filer som redan har överförts ligger kvar där de sparades.
 
 Integrationen kontrollerar från Home Assistants egen körmiljö att sökvägen finns på en skrivbar SMB- eller NFS-delning. Vid frånkoppling, full disk eller avbruten hämtning försöker HA igen automatiskt. Har samma fil redan sparats verifieras storlek och SHA-256 före kvittensen. Vid en namnkonflikt bevaras filen som redan ligger på disken. Överföringen körs i bakgrunden medan mätvärden och styrning synkas som vanligt.
 

@@ -48,7 +48,7 @@
       },
       "init": {
         "title": "Kameraoriginal",
-        "description": "Välj sökvägen till nätverksdelningen. Bilderna sparas direkt i den mappen.",
+        "description": "Välj sökvägen till nätverksdelningen. Kameraoriginal sparas i download_husboken och filer uppladdade i Lagring sparas i download_devices.",
         "data": {
           "transfer_originals": "Överför originalbilder och originalfilmer",
           "transfer_path": "Destinationssökväg"
