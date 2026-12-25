@@ -85,9 +85,18 @@ class OriginalTransfer:
                 raise
             await self.acknowledge(item)
 
+        for kind in ("originals_list_v1", "original_videos_list_v1"):
+            await self.poll_queue(kind)
+
+    async def poll_queue(self, operation):
         cursor = "0"
         while not self.stopping.is_set():
-            result = await self.client.exchange({"operation": "originals_list_v1", "after": cursor})
+            try:
+                result = await self.client.exchange({"operation": operation, "after": cursor})
+            except ExchangeError as error:
+                if operation == "original_videos_list_v1" and error.status == 422:
+                    return  # The configured server predates camera video support.
+                raise
             originals = result.get("originals")
             if result.get("status") != "ok" or not isinstance(originals, list) or len(originals) > 20:
                 raise ExchangeError("Invalid pending originals response")

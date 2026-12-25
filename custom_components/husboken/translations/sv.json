@@ -47,10 +47,10 @@
         "description": "Välj vilka enheter som ska skicka data till Husboken vid varje synkronisering."
       },
       "init": {
-        "title": "Originalbilder",
+        "title": "Kameraoriginal",
         "description": "Välj sökvägen till nätverksdelningen. Bilderna sparas direkt i den mappen.",
         "data": {
-          "transfer_originals": "Överför originalbilder",
+          "transfer_originals": "Överför originalbilder och originalfilmer",
           "transfer_path": "Destinationssökväg"
         }
       },

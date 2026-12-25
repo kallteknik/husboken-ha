@@ -13,7 +13,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .client import ExchangeError
 
-MAX_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_VIDEO_BYTES = 24 * 1024 * 1024
 NETWORK_FILESYSTEMS = {"cifs", "smb3", "nfs", "nfs4"}
 
 
@@ -23,12 +24,14 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def manifest(item):
+    is_video = isinstance(item, dict) and str(item.get("id", "")).startswith("v")
+    extensions = r"(?:mp4|mov|webm)" if is_video else r"(?:jpg|png|gif|webp|avif)"
     if (
         not isinstance(item, dict)
-        or not re.fullmatch(r"[1-9][0-9]{0,19}", str(item.get("id", "")))
-        or not re.fullmatch(r"[A-Za-z0-9_]{1,75}\.(?:jpg|png|gif|webp|avif)", str(item.get("name", "")))
+        or not re.fullmatch(r"v?[1-9][0-9]{0,19}", str(item.get("id", "")))
+        or not re.fullmatch(r"[A-Za-z0-9_]{1,75}\." + extensions, str(item.get("name", "")))
         or type(item.get("bytes")) is not int
-        or not 1 <= item["bytes"] <= MAX_BYTES
+        or not 1 <= item["bytes"] <= (MAX_VIDEO_BYTES if is_video else MAX_IMAGE_BYTES)
         or not re.fullmatch(r"[a-f0-9]{64}", str(item.get("sha256", "")))
     ):
         raise ExchangeError("Invalid or unavailable original in Husboken")

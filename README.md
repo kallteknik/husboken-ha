@@ -20,7 +20,7 @@ För manuell installation kopierar du mappen `custom_components/husboken` från 
 
 ## Överför kameraoriginal till en nätverksdisk
 
-Öppna **Settings → Devices & services → Husboken → Configure**. Aktivera **Överför originalbilder** och ange sökvägen där HA har monterat nätverksdelningen. För Asus-disken är den föreslagna sökvägen `/share/HusbokenHa`. Bilderna sparas direkt i `/share/HusbokenHa`, som på Asus-disken motsvarar delningen `HusbokenOrginal`. Bilder som redan sparats i en undermapp ligger kvar där.
+Öppna **Settings → Devices & services → Husboken → Configure**. Aktivera **Överför originalbilder och originalfilmer** och ange sökvägen där HA har monterat nätverksdelningen. För Asus-disken är den föreslagna sökvägen `/share/HusbokenHa`. Bilderna sparas direkt i `/share/HusbokenHa`, som på Asus-disken motsvarar delningen `HusbokenOrginal`. Bilder som redan sparats i en undermapp ligger kvar där. Från v0.2.10 överförs även originalen till kamerafilmer som sparats på objekt i Husboken.
 
 Integrationen kontrollerar från Home Assistants egen körmiljö att sökvägen finns på en skrivbar SMB- eller NFS-delning. Vid frånkoppling, full disk eller avbruten hämtning försöker HA igen automatiskt. Har samma fil redan sparats verifieras storlek och SHA-256 före kvittensen. Vid en namnkonflikt bevaras filen som redan ligger på disken. Överföringen körs i bakgrunden medan mätvärden och styrning synkas som vanligt.
 

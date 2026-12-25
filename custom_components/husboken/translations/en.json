@@ -47,10 +47,10 @@
         "description": "Select devices to upload on each cycle to Husboken"
       },
       "init": {
-        "title": "Original images",
+        "title": "Camera originals",
         "description": "Choose the mounted network share. Images are saved directly in this folder.",
         "data": {
-          "transfer_originals": "Transfer original images",
+          "transfer_originals": "Transfer original images and videos",
           "transfer_path": "Destination path"
         }
       },
